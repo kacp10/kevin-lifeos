@@ -237,9 +237,9 @@ function renderAdvisor(ingreso, needs, save, debt) {
   const ing = ingreso || 1;
   const frac = (v) => v / ing;
   const rows = [
-    { icon: '🏠', name: 'Needs', sub: 'Life & services', val: needs, target: 0.5, dir: 'max' },
-    { icon: '💰', name: 'Savings', sub: 'Company fund', val: save, target: 0.2, dir: 'min' },
-    { icon: '⚔', name: 'Debt', sub: "This month's payments", val: debt, target: 0.5, dir: 'max' },
+    { icon: hunterInternalIcon('house'), name: 'Needs', sub: 'Life & services', val: needs, target: 0.5, dir: 'max' },
+    { icon: hunterInternalIcon('wallet'), name: 'Savings', sub: 'Company fund', val: save, target: 0.2, dir: 'min' },
+    { icon: hunterInternalIcon('swords'), name: 'Debt', sub: "This month's payments", val: debt, target: 0.5, dir: 'max' },
   ];
   const html = rows.map(r => {
     const f = frac(r.val), p = Math.round(f * 100), tgt = Math.round(r.target * 100);
@@ -284,13 +284,14 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + button.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 217;
+const FRONT_V = 218;
 // V217 · Local presentation-only SVGs. Never store SVG markup in profile or routine data.
 const HUNTER_INTERNAL_ICON_PATHS = {"layout-dashboard": "<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>", "swords": "<path d=\"m14.5 17.5 3 3 3-3-3-3M13 19l6-6M3 3l3 .5L17 14.5M3 3l.5 3L14.5 17M9.5 14.5 6 18M6 15l3 3M3 21l3-3M14 10l6.5-6.5L21 3l-3 .5-6 6\"/>", "flame": "<path d=\"M8.5 14.5A6 6 0 0 1 12 3c.5 3 2 4.5 4 6.5 1.5 1.5 3 3.5 3 6A7 7 0 1 1 5 15c0-1.5.5-3 1-4 0 2 1 3 2.5 3.5Z\"/><path d=\"M12 21a3 3 0 0 0 3-3c0-1.5-1-2.5-3-4-2 1.5-3 2.5-3 4a3 3 0 0 0 3 3Z\"/>", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "dumbbell": "<path d=\"m6.5 17.5 11-11M4 21l2-2M18 6l2-2\"/><rect x=\"3\" y=\"12\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 5.5 17)\"/><rect x=\"16\" y=\"2\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 18.5 7)\"/>", "sparkles": "<path d=\"M9.5 3 11.6 8.4 17 10.5l-5.4 2.1L9.5 18l-2.1-5.4L2 10.5l5.4-2.1L9.5 3ZM19 3v4M17 5h4M18 13l1.5 3.5L23 18l-3.5 1.5L18 23l-1.5-3.5L13 18l3.5-1.5L18 13Z\"/>", "circle-play": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m10 8 6 4-6 4V8Z\"/>", "book-open": "<path d=\"M12 7v14M3 4h4a5 5 0 0 1 5 5 5 5 0 0 1 5-5h4v15h-4a5 5 0 0 0-5 2 5 5 0 0 0-5-2H3V4Z\"/>", "trophy": "<path d=\"M8 21h8M12 17v4M7 4h10v8a5 5 0 0 1-10 0V4ZM7 6H4v3a4 4 0 0 0 3 4M17 6h3v3a4 4 0 0 1-3 4\"/>", "calendar-days": "<path d=\"M8 2v4M16 2v4M3 10h18\"/><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01\"/>", "chart-no-axes-column": "<path d=\"M4 20V12M10 20V4M16 20V9M22 20V15\"/>", "lock-open": "<path d=\"M7 11V7a5 5 0 0 1 9-3M12 15v3\"/><rect x=\"4\" y=\"11\" width=\"16\" height=\"11\" rx=\"2\"/>", "receipt": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 13h8\"/>", "shopping-cart": "<path d=\"M2 3h3l3 13h12l2-10H6\"/><circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"19\" cy=\"20\" r=\"1\"/>", "list-checks": "<path d=\"m3 6 2 2 4-4M11 6h10M3 15l2 2 4-4M11 15h10\"/>", "calendar-clock": "<path d=\"M12 21H4V5h16v6M8 2v6M16 2v6M4 10h16M17 14v4l3 1\"/>", "wallet": "<path d=\"M20 8V5H4v14h16v-5M16 9h6v5h-6a2.5 2.5 0 0 1 0-5Z\"/>", "landmark": "<path d=\"m3 8 9-5 9 5ZM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18\"/>", "piggy-bank": "<path d=\"M5 10C5 5 15 3 19 8l3 1v5l-3 1-2 4h-3v-3H8v3H5l-2-5H1v-4h4M13 7h3\"/>", "flag": "<path d=\"M5 22V3c5-4 9 4 15 0v12c-6 4-10-4-15 0\"/>", "receipt-text": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 12h8M8 15h5\"/>", "credit-card": "<path d=\"M2 9h20M6 15h4\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"3\"/>", "skull": "<path d=\"M8 20v-3a8 8 0 1 1 8 0v3ZM10 17v3M14 17v3\"/><circle cx=\"9\" cy=\"10\" r=\"1\"/><circle cx=\"15\" cy=\"10\" r=\"1\"/>", "refresh-cw": "<path d=\"M20 7a9 9 0 0 0-15-1L2 10M2 4v6h6M4 17a9 9 0 0 0 15 1l3-4M16 14h6v6\"/>", "pencil": "<path d=\"m15 4 5 5M3 21l5-1L21 7l-5-5L3 15Z\"/>", "triangle-alert": "<path d=\"M12 3 2 21h20ZM12 9v5M12 17h.01\"/>", "circle-check": "<path d=\"m7 12 3 3 7-7\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "x": "<path d=\"m6 6 12 12M18 6 6 18\"/>", "map": "<path d=\"m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17\"/>", "scroll-text": "<path d=\"M5 18V5a3 3 0 0 1 3-3h11v15M5 18a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3H10a3 3 0 0 1-5 0M9 7h6M9 11h6\"/>", "settings": "<path d=\"m9 3 1-1h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "calendar-plus": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M12 13v6M9 16h6\"/>", "brain": "<path d=\"M12 4C9-1 3 3 5 7c-5 2-4 8 0 9-1 5 5 7 7 3 3 4 9 2 7-3 4-2 5-7 0-9 1-5-5-8-7-3ZM12 4v15M5 7l3 3M19 7l-3 3M5 16l3-3M19 16l-3-3\"/>", "bed-double": "<path d=\"M3 20V5M21 20V10H3M3 16h18M7 10V6h10v4M7 7h4M13 7h4\"/>", "droplet": "<path d=\"M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z\"/>", "heart-handshake": "<path d=\"M3 9c-4-6 5-10 9-4 4-6 13-2 9 4l-9 11-9-11ZM7 12l5-5 5 5M9 15l3 3M12 12l3 3\"/>", "moon": "<path d=\"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z\"/>", "briefcase-business": "<path d=\"M3 7h18v14H3ZM8 7V3h8v4M3 12h18M10 12v3h4v-3\"/>", "droplets": "<path d=\"M8 3C5 7 3 10 3 13a5 5 0 0 0 10 0C13 10 11 7 8 3ZM17 8c-3 4-4 6-4 9a4 4 0 0 0 8 0c0-3-1-5-4-9Z\"/>", "scissors": "<path d=\"m7 7 14 14M7 17 21 3\"/><circle cx=\"5\" cy=\"5\" r=\"3\"/><circle cx=\"5\" cy=\"19\" r=\"3\"/>", "washing-machine": "<path d=\"M3 2h18v20H3ZM3 7h18M6 4h.01M10 4h.01\"/><circle cx=\"12\" cy=\"14\" r=\"5\"/>", "ruler": "<path d=\"m3 15 12-12 6 6L9 21ZM7 11l3 3M11 7l3 3M15 3l3 3\"/>", "clipboard-check": "<path d=\"M8 4H5v18h14V4h-3M8 2h8v5H8ZM8 14l3 3 5-6\"/>", "book-marked": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M9 3v9l3-2 3 2V3\"/>", "folders": "<path d=\"M3 6h7l2 2h9v12H3ZM5 3h7l2 2h6\"/>", "messages-square": "<path d=\"M3 3h14v11H8l-5 4ZM8 17h9l4 4V8h-2\"/>", "history": "<path d=\"M3 12a9 9 0 1 1 3 7M3 5v7h7M12 7v5l4 2\"/>", "rocket": "<path d=\"M7 15 3 21l6-2M9 14l-2-4 3-5c3-3 7-4 11-2 1 5-1 9-4 12l-5 3ZM15 18l1 3 4-5v-3\"/>", "graduation-cap": "<path d=\"m2 9 10-5 10 5-10 5ZM6 11v6c4 3 8 3 12 0v-6M22 9v8\"/>", "compass": "<path d=\"m15 9-2 4-4 2 2-4Z\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "award": "<path d=\"m8 15-3 7 7-3 7 3-3-7\"/><circle cx=\"12\" cy=\"9\" r=\"6\"/>", "user-round": "<path d=\"M4 22v-3a8 8 0 0 1 16 0v3\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "chart-line": "<path d=\"M3 3v18h18M6 15l5-5 4 4 6-8\"/>", "biceps-flexed": "<path d=\"M5 13c-2-6 3-9 5-10l3 3-2 4c6-2 11 2 10 7-1 4-8 5-13 3-4-1-6-4-3-7ZM8 13l3-3\"/>", "footprints": "<path d=\"M8 3c-4 0-5 7-2 9s6-2 5-5-1-4-3-4ZM16 11c-4 0-5 7-2 9s6-2 5-5-1-4-3-4Z\"/>", "zap": "<path d=\"m13 2-10 12h8l-1 8 11-13h-8Z\"/>", "leaf": "<path d=\"M3 21c5-9 9-11 16-14M5 17C-1 5 12 4 22 2c-1 13-7 20-17 15Z\"/>", "timer": "<path d=\"M12 8v5l3 2M9 2h6M19 5l2-2\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>", "scale": "<path d=\"M3 3h18v18H3ZM7 10a5 5 0 0 1 10 0M12 10l3-3\"/>", "heart-pulse": "<path d=\"M3 8c-3-6 5-8 9-3 4-5 12-3 9 3l-9 13-9-13ZM3 12h5l2-4 3 8 2-4h6\"/>", "eye": "<path d=\"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "radio": "<path d=\"M2 10a14 14 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 19h.01\"/>", "image-plus": "<path d=\"M3 3h12v18H3ZM3 17l5-5 7 7M18 3v8M14 7h8\"/>", "plus-circle": "<path d=\"M12 7v10M7 12h10\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "book": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17\"/>", "calendar-range": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M7 14h10M7 17h7\"/>", "trending-up": "<path d=\"m3 17 7-7 4 4 7-8M15 6h6v6\"/>", "search": "<path d=\"m16 16 5 5\"/><circle cx=\"10\" cy=\"10\" r=\"7\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3\"/>", "book-plus": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M12 7v8M8 11h8\"/>", "sword": "<path d=\"M3 21l5-5M3 14l7 7M7 15 19 3h3v3L10 18\"/>", "crown": "<path d=\"m3 6 5 5 4-8 4 8 5-5-3 14H6Z\"/>", "shield-check": "<path d=\"M12 2 3 6v7c0 5 9 9 9 9s9-4 9-9V6ZM8 12l3 3 5-6\"/>", "medal": "<path d=\"m7 2 5 9 5-9M5 2h14\"/><circle cx=\"12\" cy=\"16\" r=\"6\"/>", "star": "<path d=\"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z\"/>", "library": "<path d=\"M3 3h4v18H3ZM9 3h4v18H9ZM15 4l4-1 4 17-4 1Z\"/>", "layers": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "hexagon": "<path d=\"m12 2 9 5v10l-9 5-9-5V7Z\"/>", "badge-check": "<path d=\"m12 2 3 3 4 1 1 4 2 2-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-2 1-4 4-1ZM8 12l3 3 5-6\"/>", "gem": "<path d=\"m3 8 4-5h10l4 5-9 13ZM3 8h18M7 3l5 18 5-18\"/>"};
+Object.assign(HUNTER_INTERNAL_ICON_PATHS, {"house": "<path d=\"m3 10 9-7 9 7v11H3Z M9 21v-8h6v8\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l4 2\"/>", "bot": "<rect x=\"4\" y=\"7\" width=\"16\" height=\"13\" rx=\"3\"/><path d=\"M12 3v4M1 12h3M20 12h3M8 12h.01M16 12h.01M8 16h8\"/>", "banknote": "<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M5 9h1M18 15h1\"/>", "film": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4\"/>", "motorcycle": "<circle cx=\"5\" cy=\"17\" r=\"4\"/><circle cx=\"19\" cy=\"17\" r=\"4\"/><path d=\"m5 17 5-8 4 8H5M14 17l5-10h-4M8 9h5\"/>", "laptop": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"m5 16-3 5h20l-3-5\"/>", "car": "<path d=\"m4 10 2-6h12l2 6M3 10h18v8H3ZM5 18v3M19 18v3M7 14h1M16 14h1\"/>", "plane": "<path d=\"m22 2-8 20-3-9-9-3Z M11 13 22 2\"/>", "headphones": "<path d=\"M3 14v-3a9 9 0 0 1 18 0v3\"/><rect x=\"3\" y=\"13\" width=\"4\" height=\"7\" rx=\"2\"/><rect x=\"17\" y=\"13\" width=\"4\" height=\"7\" rx=\"2\"/>", "phone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "gamepad": "<path d=\"M7 7h10c3 0 5 4 5 9s-4 5-7 1H9c-3 4-7 4-7-1s2-9 5-9Z M6 12h6M9 9v6M16 11h.01M19 14h.01\"/>", "shirt": "<path d=\"m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z\"/>", "heart": "<path d=\"M12 21 3 12C-3 3 8 0 12 7c4-7 15-4 9 5Z\"/>", "gift": "<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\"/><path d=\"M5 12v9h14v-9M12 8v13M12 8C3 8 5 0 9 3l3 5c9 0 7-8 3-5Z\"/>", "camera": "<path d=\"M3 6h5l2-3h4l2 3h5v15H3Z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/>", "coffee": "<path d=\"M3 8h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h2a3 3 0 0 1 0 6h-2M6 3v2M11 3v2\"/>", "music": "<path d=\"M9 18V5l11-3v13M9 18a3 3 0 1 1-3-3h3M20 15a3 3 0 1 1-3-3h3\"/>"});
 const HUNTER_MEDAL_ICONS = {"first-payment": "sword", "debt-slayer": "skull", "debt-hunter": "skull", "warlord": "swords", "liberator": "crown", "month-conqueror": "shield-check", "iron-streak": "flame", "unstoppable": "zap", "year-veteran": "medal", "haki-master-legacy": "eye", "first-goal": "target", "triple-conquest": "compass", "field-operator": "clipboard-check", "student": "graduation-cap", "specialist": "star", "reader": "book-open", "archivist": "library", "skill-master": "brain", "first-professional-skill": "sparkles", "skill-collector": "layers", "reliable-specialist": "hexagon", "proof-of-mastery": "badge-check", "training-arc": "dumbbell", "dream-saver": "piggy-bank", "big-saver": "gem"};
 const HUNTER_ACTIVITY_ICONS = {"🛏️ Room reset": "bed-double", "💧 Water + gratitude": "droplet", "🙏 Gratitude": "heart-handshake", "🌙 Hunter Rest": "moon", "💼 WORK (locked)": "briefcase-business", "💼 WORK Saturday (locked)": "briefcase-business", "Gym 🏋️": "dumbbell", "📖 Read": "book-open", "🧴 Skincare PM": "droplets", "💈 Get a haircut": "scissors", "🧺 Do the laundry": "washing-machine", "📏 Take your measurements": "ruler", "🧑‍🏫 Trainer check-in": "clipboard-check"};
-function hunterActivityTitle(title){const name=Object.prototype.hasOwnProperty.call(HUNTER_ACTIVITY_ICONS,title)?HUNTER_ACTIVITY_ICONS[title]:null;return name?hunterInternalIcon(name)+" "+esc(title==="Gym 🏋️"?"Gym":String(title).replace(/^\S+\s+/,"")):title;}
-const HUNTER_PILLAR_ICONS = {"Health": "heart-pulse", "Mental Well-being": "brain", "Finances": "wallet", "Career": "briefcase-business", "Appearance": "sparkles", "Relationships": "heart-handshake", "Purpose": "compass"};
+function hunterActivityTitle(title){if(/^(?:DEEP study|Study):/i.test(String(title)))return hunterInternalIcon('book-open')+' '+esc(String(title).replace(/🤖|📊|📚|💻|🎯/gu,'').replace(/ +/g,' '));const name=Object.prototype.hasOwnProperty.call(HUNTER_ACTIVITY_ICONS,title)?HUNTER_ACTIVITY_ICONS[title]:null;return name?hunterInternalIcon(name)+" "+esc(title==="Gym 🏋️"?"Gym":String(title).replace(/^\S+\s+/,"")):title;}
+const HUNTER_PILLAR_ICONS = {"Health": "heart-pulse", "Mental Well-being": "brain", "Finances": "wallet", "Career": "briefcase-business", "Appearance": "sparkles", "Relationships": "heart-handshake", "Purpose": "compass", "Environment":"house", "Growth":"book-open", "Experiences":"globe"};
 function hunterInternalIcon(name){const path=Object.prototype.hasOwnProperty.call(HUNTER_INTERNAL_ICON_PATHS,name)?HUNTER_INTERNAL_ICON_PATHS[name]:null;return path?`<svg class="hunter-inline-icon" data-hunter-icon="${name}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`:"";}
 
 const V170_ACTIVITY_EFFECTIVE_DAY = '2026-08-13';
@@ -2178,7 +2179,7 @@ function renderWorkout() {
     }
     if(today.length>=shown)rows+=gymInputRow(id,shown,today[today.length-1]?.weight||'', '', true);
     const canRemove=sets>Math.max(1,today.length), ctrl=`<div class="set-ctrl">${canRemove?`<button class="set-adj" data-adj="-1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">− Set</button>`:'<span></span>'}<button class="set-adj" data-adj="1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">+ Set</button></div>`;
-    return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-replace="${origId}" data-wd="${wd}">🔄</button>${swapped?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}">↺</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}<div class="ex-suggest">🎯 ${sug.text}</div>${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${suggestVariation?`<div class="ex-variation">Variation recommended · <button class="link-like" data-replace="${origId}" data-wd="${wd}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
+    return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-replace="${origId}" data-wd="${wd}">🔄</button>${swapped?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}">↺</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}<div class="ex-suggest">${hunterInternalIcon('target')} ${sug.text}</div>${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${suggestVariation?`<div class="ex-variation">Variation recommended · <button class="link-like" data-replace="${origId}" data-wd="${wd}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
   }).join('');
   if(allDone&&(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')&&wd===todayWd&&GYM_CELEBRATED_DATE!==hoyLocal()&&!gymCelebratedToday()){GYM_CELEBRATED_DATE=hoyLocal();markGymCelebratedToday().catch(()=>{});showWorkoutCelebration();}
 }
@@ -2652,7 +2653,7 @@ function renderGymChart(entries) {
   };
   if (gymChart) gymChart.destroy();
   gymChart = new Chart(cv, { type: 'line', data: { labels, datasets: ds }, options: opts });
-  if (hint) hint.textContent = 'Gold = weight · Purple = waist. Both trending down = fat loss is working. 🎯';
+  if (hint) hint.innerHTML = 'Gold = weight · Purple = waist. Both trending down = fat loss is working. '+hunterInternalIcon('target');
 }
 
 document.getElementById('gymLogBtn')?.addEventListener('click', async () => {
@@ -3202,7 +3203,7 @@ document.addEventListener('click', async (e) => {
       text: `<b>${esc(it.name)}</b> — how much did it cost and how did you pay? Cash/Nequi leave your available income now. Credit cards create the same installment flow used by “Used a card? Installment purchase”.`,
       fields: [
         { type: 'money', label: 'Amount', placeholder: 'e.g. 25.000' },
-        { type: 'select', label: 'Paid with', options: shoppingPayMethods().map(m => ({ v: m.id, t: `${m.logo} ${m.label}` })) }
+        { type: 'select', label: 'Paid with', options: shoppingPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) }
       ], okText: 'Continue' });
     if (r === null) return;
     const amount = +String(r[0] || '').replace(/[^0-9]/g, '') || 0;
@@ -3601,7 +3602,7 @@ function renderInicio() {
       const crecio = crecioCompras + cuotasReg;
       let html = '';
       if (crecio > 0)
-        html += `<div class="card red"><label>📈 Debt grew</label><strong>+${fmt(crecio)}</strong></div>`;
+        html += `<div class="card red"><label>${hunterInternalIcon('trending-up')} Debt grew</label><strong>+${fmt(crecio)}</strong></div>`;
       if (sinCuotas > 0)
         html += `<div class="card red"><label>☠ Debts w/o installments</label><strong>${fmt(sinCuotas)}</strong></div>`;
       return html;
@@ -3687,7 +3688,7 @@ function renderFund() {
     <div class="fund-hero">
       <div><span class="fund-hlabel">Total saved in your fund</span>
         <span class="fund-hval">${fmt(totalSaved)}</span></div>
-      <div class="fund-hsub">Growing ${fmt(totalQuota)} every month 🐷 · ${proximoAporteTxt()}</div>
+      <div class="fund-hsub">Growing ${fmt(totalQuota)} every month ${hunterInternalIcon('piggy-bank')} · ${proximoAporteTxt()}</div>
     </div>
     <table class="table fund-tbl">
       <tr><th>Concept</th><th>Quota</th><th>Frequency</th><th>Last deposit</th><th>Saved</th><th></th></tr>
@@ -3757,7 +3758,7 @@ function renderPiggy() {
 
     return `<div class="piggy-card ${done ? 'pig-complete' : ''}">
       <div class="piggy-head">
-        <div><span class="piggy-name">${p.icon || '🐷'} ${esc(p.name)}</span>
+        <div><span class="piggy-name">${hunterInternalIcon(p.icon==='🚨'||/emergency/i.test(p.name)?'triangle-alert':'piggy-bank')} ${esc(p.name)}</span>
           <span class="piggy-kind">${hasGoal ? 'Goal' : 'Free jar'} · started ${fmtFecha(p.started)}</span></div>
         <div class="piggy-total">${fmt(total)}</div>
       </div>
@@ -3817,7 +3818,7 @@ function renderExpenses(i) {
   // llenar el select de medios de pago con logos (una vez)
   const ms = $('#exMethod');
   if (ms && !ms.options.length) {
-    ms.innerHTML = getPayMethods().map(m => `<option value="${m.id}">${m.logo} ${m.label}</option>`).join('');
+    ms.innerHTML = getPayMethods().map(m => `<option value="${m.id}">${esc(m.label)}</option>`).join('');
   }
   const mesKey = S.plan.months[i];
   // gastos visibles: recurrentes (todos los meses) + los de ESTE mes
@@ -3848,7 +3849,7 @@ function renderExpenses(i) {
   renderPiggy();
   const sl = $('#saveList');
   if (sl) sl.innerHTML = (ahorros.length
-    ? `<div class="save-total">Saved this month: <b>${fmt(totalAhorro)}</b> 🐷</div>` +
+    ? `<div class="save-total">Saved this month: <b>${fmt(totalAhorro)}</b> ${hunterInternalIcon('piggy-bank')}</div>` +
       ahorros.map(x => `<div class="exp-row">
         <span class="exp-name">${esc(x.name)}</span>
         <span class="exp-amt">${fmt(x.amount)}</span>
@@ -3947,7 +3948,7 @@ function preguntaPagoDelDia() {
 $('#setIncomeBtn').addEventListener('click', async () => {
   const mesKey = S.plan.months[MES];
   const actual = ingresoDelMes(MES);
-  const r = await modal({ icon: '💰', title: `Income for ${mesKey}`,
+  const r = await modal({ icon: hunterInternalIcon('banknote'), title: `Income for ${mesKey}`,
     text: 'How much did you actually receive this month? (your payday is the 5th)',
     fields: [{ type: 'money', placeholder: 'Net income', value: actual }],
     okText: 'Save income' });
@@ -4091,7 +4092,7 @@ function renderIncomeBar(i, mk, deudas) {
   const pctGastado = ingreso > 0 ? Math.min((pagado / ingreso) * 100, 100) : 0;
   cont.innerHTML = `
     <div class="income-top">
-      <span>💰 Income: <b>${fmt(ingreso)}</b></span>
+      <span>${hunterInternalIcon('banknote')} Income: <b>${fmt(ingreso)}</b></span>
       <span class="${disponible < 0 ? 'nw-debt' : ''}">Available: <b>${fmt(disponible)}</b></span>
     </div>
     <div class="income-track"><i style="width:${pctGastado}%"></i></div>
@@ -4113,7 +4114,7 @@ document.addEventListener('click', async (e) => {
       fields: [
         { type: 'text', placeholder: 'Name', value: s.name },
         { type: 'money', placeholder: 'Amount', value: s.amount },
-        { type: 'select', value: s.method, options: getPayMethods().map(m => ({ v: m.id, t: `${m.logo} ${m.label}` })) },
+        { type: 'select', value: s.method, options: getPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) },
         { type: 'text', placeholder: 'Payday (e.g. 5th of each month)', value: s.payday }
       ], okText: 'Save', danger: false, extraBtn: 'Delete' });
     if (r === null) return;
@@ -4145,7 +4146,7 @@ document.addEventListener('click', async (e) => {
       fields: [
         { type: 'text', placeholder: 'Name (e.g. Spotify)' },
         { type: 'number', placeholder: 'Amount' },
-        { type: 'select', options: getPayMethods().map(m => ({ v: m.id, t: `${m.logo} ${m.label}` })) },
+        { type: 'select', options: getPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) },
         { type: 'text', placeholder: 'Payday (e.g. 5th of each month)' }
       ], okText: 'Add service' });
     if (!r || !r[0].trim()) return;
@@ -4393,7 +4394,7 @@ function renderAmortDav() {
         ? '⚠ With this installment the capital barely moves — check the numbers with ✎.'
         : `At this rate: <b>${meses}</b> installments left · about <b>${fmt(Math.round(intFut))}</b> more in interest. You've paid ${st.pagadas} of ${A.cuotas} (counted from your monthly check in Home).`}</p>
     <div class="amort-btns">
-      <button class="btn-mini gold" id="amortExtra">💥 Extra payment to capital</button>
+      <button class="btn-mini gold" id="amortExtra">${hunterInternalIcon('zap')} Extra payment to capital</button>
       <button class="btn-mini ghost" id="amortReset">↺ Reset extra payments</button>
     </div>
     <p class="hint" style="margin-top:8px">Each month you tick <b>Tarjeta DV</b> in Home's payment list, this advances by one installment. No separate button needed.</p>`}`;
@@ -4457,21 +4458,21 @@ function renderMyCards() {
       <div class="hunter-card-content">
         <header class="hunter-card-head">
           <div><span class="hunter-card-kicker">HUNTER BANK CARD</span>
-            <h3><span aria-hidden="true">💳</span> ${esc(t.label)}</h3></div>
+            <h3>${hunterInternalIcon('credit-card')} ${esc(t.label)}</h3></div>
           <div class="hunter-card-actions">
             <span class="hunter-card-risk">${riskLabel}</span>
             <button class="card-cupo-edit" data-key="${esc(t.key)}" data-cupo="${cupo}" title="Set / raise the limit" aria-label="Edit ${esc(t.label)} limit">${hunterInternalIcon('pencil')}</button>
             <button class="card-remove-btn" data-key="${esc(t.key)}" data-label="${esc(t.label)}" data-creditor="${esc(t.creditor)}" data-boss="${esc(t.boss)}" data-saldo="${saldo}" title="Remove card" aria-label="Remove ${esc(t.label)}">×</button>
           </div>
         </header>
-        <div class="hunter-card-limit">${cupo ? `LIMIT <strong>${fmt(cupo)}</strong>` : 'SET YOUR LIMIT WITH ✎'}</div>
+        <div class="hunter-card-limit">${cupo ? `LIMIT <strong>${fmt(cupo)}</strong>` : 'SET YOUR LIMIT WITH '+hunterInternalIcon('pencil')}</div>
         <div class="card-grid">
           <div><label>You owe now</label><b class="owe">${fmt(saldo)}</b></div>
           <div><label>Available</label><b class="avail">${cupo ? fmt(disponible) : '—'}</b></div>
           <div><label>Paid so far</label><b class="paid">${fmt(pagado)}</b></div>
           <div><label>${nombreMes || 'This month'}</label><b>${cuotaPagadaMes ? '<span class="paid-chip">✓ paid</span>' : (pagoMes ? fmt(pagoMes) : '—')}</b></div>
         </div>
-        ${saldo > 0 ? `<button class="card-pay-btn" data-boss="${esc(t.boss)}" data-creditor="${esc(t.creditor)}" data-saldo="${saldo}"><span>💵</span> Pay this card</button>` : '<div class="card-clear"><b>☠ BOSS DEFEATED</b><span>Balance cleared. Your limit is free again.</span></div>'}
+        ${saldo > 0 ? `<button class="card-pay-btn" data-boss="${esc(t.boss)}" data-creditor="${esc(t.creditor)}" data-saldo="${saldo}">${hunterInternalIcon('banknote')} Pay this card</button>` : '<div class="card-clear"><b>'+hunterInternalIcon('skull')+' BOSS DEFEATED</b><span>Balance cleared. Your limit is free again.</span></div>'}
         <div class="hunter-card-meter"><div class="card-bar ${saldo <= 0 ? 'paid' : ''}"><i style="width:${cupo ? usoPct : pagoPct}%"></i></div>
           <small>${cupo ? `${Math.round(usoPct)}% of your limit used` : `${Math.round(pagoPct)}% paid off · set your limit to see available room`}</small></div>
       </div>
@@ -4816,7 +4817,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('click', async (e) => {
   if (e.target.id === 'amortExtra') {
     const A = getAmortDav();
-    const res = await modal({ icon: '💥', title: 'Extra payment to capital',
+    const res = await modal({ icon: hunterInternalIcon('zap'), title: 'Extra payment to capital',
       text: 'This goes 100% to your capital and kills Davivienda faster — it saves you future interest.',
       fields: [{ type: 'money', placeholder: 'Amount' }], okText: 'Apply' });
     if (!res || !res[0]) return;
@@ -5282,7 +5283,7 @@ function renderHabitos() {
     const racha = displayedHabitRun(h, marks);
     const debt = recoveryDebtCount(h.id);
     const title = debt ? `${racha} current streak · ${debt} pending mission${debt===1?'':'s'}` : `${racha} current streak`;
-    const fuego = racha > 0 ? ` <span class="streak" title="${title}">${hunterInternalIcon('flame')}${racha}</span>` : '';
+    const fuego = racha > 0 ? ` <span class="streak" title="${title}">🔥${racha}</span>` : '';
     html += `<tr><td class="hname">${h.name}${fuego} <button class="del-x" data-type="habit" data-id="${h.id}">${hunterInternalIcon('x')}</button></td>`;
     for (let d = 1; d <= daysInMonth; d++) {
       const day = `${ym}-${String(d).padStart(2, '0')}`;
@@ -5918,7 +5919,7 @@ function expeditionBridgePrompt(goal){
 }
 
 async function importExpeditionJSON(goal){
-  const r=await modal({icon:'✨',title:`AI Bridge · ${goal.name}`,text:'Paste the JSON returned by ChatGPT. You will review the detected changes before applying them.',fields:[{type:'textarea',rows:14,placeholder:'Paste expedition_update JSON'}],okText:'Preview',cancelText:'Cancel'});if(!r)return;
+  const r=await modal({icon:hunterInternalIcon('sparkles'),title:`AI Bridge · ${goal.name}`,text:'Paste the JSON returned by ChatGPT. You will review the detected changes before applying them.',fields:[{type:'textarea',rows:14,placeholder:'Paste expedition_update JSON'}],okText:'Preview',cancelText:'Cancel'});if(!r)return;
   let data;try{data=JSON.parse(r[0]);}catch(_){toast('Invalid JSON.');return;}
   const cps=Array.isArray(data.checkpoints)?data.checkpoints.map(x=>String(x.title||x).trim()).filter(Boolean).slice(0,6):[];
   const th=data.threat_analysis||{};const note=String(data.field_note?.note||data.field_note||'').trim();const concepts=(Array.isArray(data.study_concepts)?data.study_concepts:[]).map((x,i)=>({id:`concept-exp-${Date.now()}-${i}`,concept:String(x.concept||'').trim(),explanation:String(x.explanation||'').trim(),folder:'Software Engineering',source:String(x.source||goal.name||'Expedition').trim(),tags:Array.isArray(x.tags)?x.tags.map(String).slice(0,12):['expedition'],created_at:hoyLocal(),status:'raw'})).filter(x=>x.concept).slice(0,80);
@@ -5932,7 +5933,7 @@ async function importExpeditionJSON(goal){
   await load();toast('✨ Expedition AI package applied.');
 }
 async function openExpeditionBridge(goal){
-  const choice=await modal({icon:'✨',title:`AI Bridge · ${goal.name}`,text:'Use ChatGPT to propose checkpoints, threat strategy, a field note and optional study concepts for NotebookLM. Nothing is applied without an import preview.',okText:'Import JSON',extraBtn:'Copy AI prompt',cancelText:'Close'});
+  const choice=await modal({icon:hunterInternalIcon('sparkles'),title:`AI Bridge · ${goal.name}`,text:'Use ChatGPT to propose checkpoints, threat strategy, a field note and optional study concepts for NotebookLM. Nothing is applied without an import preview.',okText:'Import JSON',extraBtn:'Copy AI prompt',cancelText:'Close'});
   if(choice==='EXTRA'){const txt=expeditionBridgePrompt(goal);try{await navigator.clipboard.writeText(txt);toast('✨ Expedition prompt copied.');}catch(_){prompt('Copy this prompt:',txt)}return;}
   if(choice)await importExpeditionJSON(goal);
 }
@@ -6009,7 +6010,7 @@ function expeditionOperations(goal) {
   const logHtml = logs.length ? logs.map(log => `<article class="gx-log"><span>${goalFieldDate(log.created)}</span><p>${esc(log.note)}</p><button type="button" data-goal-log-delete="${log.id}" aria-label="Delete field note">×</button></article>`).join('') : '<div class="gx-empty">No field notes yet. Record progress, evidence or a blocker.</div>';
   const threat = strategy.threat || 'Stable';
   return `<section class="gx-operations" data-goal-ops="${goal.id}">
-    <div class="gx-ops-head"><div><span>EXPEDITION OPERATIONS</span><h3>Field execution layer</h3></div><div class="gx-ops-head-actions"><button type="button" class="gx-ai-bridge" data-expedition-ai="${goal.id}">✨ AI Bridge</button><div class="gx-completion"><b>${done}/${checkpoints.length}</b><small>checkpoints cleared</small></div></div></div>
+    <div class="gx-ops-head"><div><span>EXPEDITION OPERATIONS</span><h3>Field execution layer</h3></div><div class="gx-ops-head-actions"><button type="button" class="gx-ai-bridge" data-expedition-ai="${goal.id}">${hunterInternalIcon('sparkles')} AI Bridge</button><div class="gx-completion"><b>${done}/${checkpoints.length}</b><small>checkpoints cleared</small></div></div></div>
     <div class="gx-ops-grid">
       <article class="gx-panel gx-checkpoints"><header><div><span>CHECKPOINTS</span><h4>Mission objectives</h4></div><b>${done}/${checkpoints.length}</b></header><p class="gx-retention-note">Completed checkpoints remain visible for 24 hours, then they are removed automatically.</p><div class="gx-check-list">${checkpointHtml}</div><form class="gx-inline-form" data-goal-check-form="${goal.id}"><input name="title" maxlength="180" placeholder="Add a concrete checkpoint" required><button type="submit">＋ Add</button></form></article>
       <article class="gx-panel gx-threat"><header><div><span>THREAT ANALYSIS</span><h4>Obstacle & countermeasure</h4></div><em class="gx-threat-badge threat-${threat.toLowerCase().replace(/\s+/g,'-')}">${esc(threat)}</em></header>
@@ -6313,7 +6314,7 @@ function renderSkillAcademy(){
   const domainTabs=ACADEMY_DOMAINS.map(d=>`<button class="academy-domain-tab ${d.key===st.domain?'active':''}" data-academy-domain="${d.key}"><span>${d.icon}</span>${esc(d.name)}</button>`).join('');
   const pending=academyPendingForDomain(st,st.domain);const catalogue=pending.slice(0,12).map((x,i)=>`<button class="academy-skill-option ${active&&x.id===active.id?'current':''}" data-academy-skill="${x.id}"><span>${active&&x.id===active.id?'→':'◇'}</span><div><b>${esc(x.name)}</b><small>${esc(x.subcategory)}${i===0?' · Recommended next':''}</small></div></button>`).join('');
   const intel=academyDailyIntel(),intelText=st.intelLang==='es'?intel.es:intel.en;const empty=!active;
-  host.innerHTML=`<section class="academy-command-card academy-knowledge-card"><div class="academy-command-top"><div><span>SOFTWARE ENGINEERING TRAINING</span><h3>${empty?'Route completed':esc(active.name)}</h3><p>${empty?'There are no pending topics. Import a new pack, add a custom topic or open your archive.':esc(active.summary)}</p></div><button class="academy-help" data-academy-help title="How it works">?</button></div><div class="academy-meta"><span>${active?active.domain.icon:'◆'} ${esc(active?.domain?.name||'Knowledge')}</span><span>${esc(active?.subcategory||'Archive ready')}</span><span>${completed} practices archived</span></div><div class="academy-actions">${active?'<button class="btn-ghost" data-academy-explore>Explore</button><button class="btn-ghost academy-book-btn" data-academy-books aria-label="Recommended reading">📚</button><button class="btn academy-complete-btn" data-academy-complete>LOG PRACTICE</button>':''}<button class="btn-ghost" data-academy-add>＋ Add</button><button class="btn-ghost" data-academy-import>Import</button></div></section><section class="academy-intel academy-intel-card"><div><span>◆ DAILY INTEL · ${esc(intel.domain)}</span><strong>${esc(intelText)}</strong></div><div class="academy-intel-actions"><button class="btn-ghost academy-intel-translate" data-academy-intel-lang>🔄 ${st.intelLang==='es'?'English':'Español'}</button><button class="academy-help" data-academy-intel-help>?</button></div><small>A daily concept or field note. It does not award progress or duplicate your training.</small></section><div class="academy-catalogue"><div class="academy-catalogue-head"><div><span>ENGINEERING PATHS</span><b>Pending topics</b></div><em>${pending.length} remaining</em></div><div class="academy-domain-tabs">${domainTabs}</div><div class="academy-skill-list">${catalogue||'<div class="academy-empty-route">Route completed · add or import more topics.</div>'}</div></div>`;
+  host.innerHTML=`<section class="academy-command-card academy-knowledge-card"><div class="academy-command-top"><div><span>SOFTWARE ENGINEERING TRAINING</span><h3>${empty?'Route completed':esc(active.name)}</h3><p>${empty?'There are no pending topics. Import a new pack, add a custom topic or open your archive.':esc(active.summary)}</p></div><button class="academy-help" data-academy-help title="How it works">?</button></div><div class="academy-meta"><span>${hunterInternalIcon('layers')} ${esc(active?.domain?.name||'Knowledge')}</span><span>${esc(active?.subcategory||'Archive ready')}</span><span>${completed} practices archived</span></div><div class="academy-actions">${active?'<button class="btn-ghost" data-academy-explore>Explore</button><button class="btn-ghost academy-book-btn" data-academy-books aria-label="Recommended reading">' + hunterInternalIcon('book-open') + '</button><button class="btn academy-complete-btn" data-academy-complete>LOG PRACTICE</button>':''}<button class="btn-ghost" data-academy-add>＋ Add</button><button class="btn-ghost" data-academy-import>Import</button></div></section><section class="academy-intel academy-intel-card"><div><span>◆ DAILY INTEL · ${esc(intel.domain)}</span><strong>${esc(intelText)}</strong></div><div class="academy-intel-actions"><button class="btn-ghost academy-intel-translate" data-academy-intel-lang>🔄 ${st.intelLang==='es'?'English':'Español'}</button><button class="academy-help" data-academy-intel-help>?</button></div><small>A daily concept or field note. It does not award progress or duplicate your training.</small></section><div class="academy-catalogue"><div class="academy-catalogue-head"><div><span>ENGINEERING PATHS</span><b>Pending topics</b></div><em>${pending.length} remaining</em></div><div class="academy-domain-tabs">${domainTabs}</div><div class="academy-skill-list">${catalogue||'<div class="academy-empty-route">Route completed · add or import more topics.</div>'}</div></div>`;
 }
 async function academyAddCustom(){const domains=ACADEMY_DOMAINS.map(d=>({v:d.key,t:d.name}));const r=await modal({icon:'＋',title:'Add custom topic',text:'Add only the topic now. Kevin LifeOS will build a safe general research prompt; details are optional.',fields:[{label:'Topic',placeholder:'Example: Retrieval-Augmented Generation'},{label:'Category',type:'select',options:domains},{label:'Subcategory',placeholder:'Example: AI & Data'},{label:'Why learn it? · Optional',type:'textarea',rows:3,placeholder:'Short context or goal'}],okText:'Add topic'});if(!r)return;const [title,domainKey,subcategory,summary]=r.map(x=>String(x||'').trim());if(!title)return toast('Topic name required');const st=academyReadState(),all=academyAllSkills(st);if(all.some(x=>x.name.toLowerCase()===title.toLowerCase()))return toast('That topic already exists');const domain=ACADEMY_DOMAINS.find(d=>d.key===domainKey)||ACADEMY_DOMAINS[0];const topic=academyNormalizeCustom({title,domainKey:domain.key,category:domain.name,subcategory:subcategory||domain.subcategories[0]||'General',summary:summary||`Investigate ${title}, why it matters in engineering and where it is applied.`,questions:[`What is ${title}?`,`What engineering problem does it solve?`,`What alternatives and trade-offs exist?`],source:'custom'});st.customTopics.push(topic);st.activeSkillId=topic.id;st.domain=domain.key;await academySaveState(st);renderSkillAcademy();toast('Custom topic added');}
 async function academyImportPack(){const st=academyReadState(),domain=ACADEMY_DOMAINS.find(d=>d.key===st.domain)||ACADEMY_DOMAINS[0];const choice=await modal({icon:'⬡',title:'Import topic pack',text:'Copy the generation prompt to GPT, then return and paste the JSON package. Nothing is added before validation.',okText:'Paste JSON',extraBtn:'Copy generation prompt',cancelText:'Cancel'});if(choice==='extra'){const txt=academyPackPrompt(st,domain);try{await navigator.clipboard.writeText(txt);toast('Generation prompt copied')}catch(_){prompt('Copy this prompt:',txt)}return;}if(!choice)return;const r=await modal({icon:'⬡',title:'Paste topic pack',fields:[{type:'textarea',rows:14,placeholder:'Paste valid JSON here'}],okText:'Validate'});if(!r)return;let pack;try{pack=JSON.parse(r[0])}catch(_){return toast('Invalid JSON')};if(!pack||!Array.isArray(pack.topics)||!pack.topics.length)return toast('No topics detected');const existing=new Set(academyAllSkills(st).map(x=>x.name.toLowerCase()));const valid=[],dupes=[];pack.topics.slice(0,30).forEach((raw,i)=>{const t=academyNormalizeCustom({...raw,category_key:pack.category_key||domain.key,category:pack.category||domain.name,source:'ai-import'},i);if(!t.name)return;if(existing.has(t.name.toLowerCase())||valid.some(x=>x.name.toLowerCase()===t.name.toLowerCase()))dupes.push(t.name);else valid.push(t)});const preview=`<b>${esc(pack.pack_name||'Topic pack')}</b><p>${valid.length} valid topic${valid.length===1?'':'s'} · ${dupes.length} duplicate${dupes.length===1?'':'s'} skipped.</p><ul>${valid.slice(0,10).map(x=>`<li>${esc(x.name)} <small>· ${esc(x.subcategory)}</small></li>`).join('')}</ul>${valid.length>10?`<p>+ ${valid.length-10} more</p>`:''}`;const ok=await modal({icon:'✓',title:'Import preview',text:preview,okText:`Import ${valid.length}`,cancelText:'Cancel'});if(!ok||!valid.length)return;st.customTopics.push(...valid);st.importedPacks.push({name:String(pack.pack_name||'Imported pack'),date:hoyLocal(),count:valid.length,domain:domain.key});const next=valid.sort((a,b)=>(a.order||0)-(b.order||0))[0];st.activeSkillId=next.id;st.domain=next.domain.key;await academySaveState(st);renderSkillAcademy();toast(`${valid.length} topics imported`);}
@@ -6559,6 +6560,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V218 Hunter Visual Polish: refinamientos visuales de finanzas, Life, Gym, AI Bridge y Wishlist; llama de racha Habits vuelve a color. Wishlist admite tokens de iconos locales validados y conserva datos emoji anteriores, representados por equivalentes SVG o fallback. Sin cambiar lógica de rachas ni finanzas.
 V217 Hunter Visual Identity Full Transformation: iconos internos SVG locales monocromáticos en los componentes seleccionados de Home, Debt Boss, Habits, Goals, Life, Gym, Wishlist, Anime, Books y Achievements. Solo presentación: conservar claves, textos persistidos, checks, rachas, estados Anime, medallas, Haki, mascota y emojis personales de Wishlist. Mantener icono activo del menú dorado y compatibilidad móvil.
 V216 Hunter Visual Identity: menú principal con diez SVG locales estilo Lucide, blancos y dorados en sección activa: layout-dashboard, swords, flame, target, calendar-days, dumbbell, sparkles, circle-play, book-open y trophy. Conserva etiquetas, data-tab, navegación, scroll táctil móvil y módulos existentes. No modifica rachas ni datos.
 V215 Language Hunter Layout Polish: el modal diario de English compacta su ancho, jerarquía tipográfica y espaciado para escritorio y móvil. Recommended resources se renderiza como tarjeta compacta y responsive, con recursos en grilla limpia y etiquetas de habilidades formateadas como “Listening · Reading” en lugar de texto pegado. No cambia la lógica de rachas, checks, especialidades semanales, aventuras, AI Training Arena ni Hunter Trials.\nV214 Weekly Specialization & Hunter Trials: Life y el modal usan la especialidad real por fecha (Speaking, Listening, Reading, Writing, Conversation, Immersion, Review). Nuevas misiones abren directamente con modo Hunter y contenido libre; los planes V212/V213 guardados y los checks legacy conservan sus pasos. Elegir otra aventura es opcional antes de checks. Efekta es material opcional. Mini Trial cada 7 días y Hunter Trial cada 30 días desde evaluación pertinente; solo evidencia externa completa promueve CEFR según V211. Mascota avisa y permite aplazar avisos 3 días; resumen semanal y recomendaciones por evidencia, exportación de evaluaciones a NotebookLM sin alterar lotes activos. Rachas, REST, Recovery y datos históricos intactos.
@@ -7601,7 +7603,7 @@ function renderEnglish() {
         <div><span>Stage time</span><b>${startedQ ? `${daysInStage} days` : 'Not started'}</b></div>
       </div>
       <p class="hint">Discipline never resets. CEFR milestones are separate from practice days. ${mastery.best===null?'Legacy placement is provisional until a full four-skill assessment.':'External results are self-reported.'}</p><div class="mini-bar green eng-training-bar"><i style="width:${trainingProgress}%"></i></div>
-      <div class="eng-compact-meta"><span>📘 ${esc(t.book)}</span><span>🎬 ${esc(t.subs)}</span><span>⏱ ${totalMinutes} min logged</span></div>
+      <div class="eng-compact-meta"><span>${hunterInternalIcon('book-marked')} ${esc(t.book)}</span><span>${hunterInternalIcon('film')} ${esc(t.subs)}</span><span>${hunterInternalIcon('timer')} ${totalMinutes} min logged</span></div>
       <details class="eng-insights"><summary>Progress <small>${languageSessions.length} sessions · least practiced: ${esc(leastSkill)}</small></summary><div class="eng-skill-mini">${skillNames.slice(0,4).map(k=>`<button type="button" title="${skillStats[k].sessions} sessions">${k}<b>${skillStats[k].minutes}m</b></button>`).join('')}</div><p class="hint">Detailed history stays in Sessions, Errors and Phrases. Minutes show practice volume, not skill mastery.</p></details>
     </div>
     <div class="word-hunter-summary">
@@ -7797,7 +7799,7 @@ function renderCareer() {
     const nextLabel = completedPath ? 'Career path conquered' : step >= 3 ? 'Declare Professional stage conquered' : `Conquer ${PELDANOS[step]} and move to ${PELDANOS[step + 1]}`;
 
     return `<article class="career-card career-operations ${c.active ? 'career-active' : ''}">
-      <header class="career-head"><div><span class="career-kicker">HUNTER TRAINING ROUTE</span><b>${c.icon || '🎯'} ${esc(c.name)}</b></div><span class="career-prog">${prog}% to goal</span></header>
+      <header class="career-head"><div><span class="career-kicker">HUNTER TRAINING ROUTE</span><b>${hunterInternalIcon(/data/i.test(c.name)?'chart-no-axes-column':/english/i.test(c.name)?'book-open':/ia|machine learning|artificial/i.test(c.name)?'bot':'target')} ${esc(c.name)}</b></div><span class="career-prog">${prog}% to goal</span></header>
       <div class="peldano-row">${dots}</div>
       <div class="mini-bar green career-overall-bar"><i style="width:${prog}%"></i></div>
       ${esIngles ? `<section class="career-stage-head english-career-stage"><div><span>IMMERSION PATH</span><h3>${esc(englishMasteryState().rank>=4?'C1 · Maintain and explore':englishMasteryState().level+' → '+englishMasteryState().target)}</h3><p>Mastery follows recorded assessment evidence. Practice days remain a separate lifetime discipline record.</p></div><a class="btn-ghost english-panel-link" href="#englishPanel">Open English mastery</a></section><div class="eng-auto">${hunterInternalIcon('flame')} <b>${diasIng} days</b> of English practice logged · <b>${prog}%</b> toward C1.</div>` : `<section class="career-stage-head"><div><span>STEP ${step + 1}</span><h3>${PELDANOS[step]}</h3><p>${STEP_DESC[step] || ''}</p></div><button class="advance-career-stage ${completedPath ? 'done' : ''}" data-advance-stage="${c.id}" ${completedPath ? 'disabled' : ''}>${completedPath ? '✓ Path conquered' : nextLabel}</button></section><section class="career-active-courses"><div class="career-section-title"><div><span>ACTIVE COURSES</span><b>${PELDANOS[step]} training · ${careerActiveCourses.length}/5</b></div><div class="career-route-actions"><button class="planned-courses-btn" data-planned-courses="${c.id}" title="Courses waiting in the route"><span class="planned-courses-icon" aria-hidden="true">▤</span><span>Planned</span>${plannedForCareer(c.id).length?`<b class="planned-courses-count">${plannedForCareer(c.id).length}</b>`:''}</button><button class="route-tutor-btn" data-route-tutor="${c.id}" title="Career Route Tutor">${hunterInternalIcon('compass')} Tutor</button><button class="add-active-course" data-add-active-course="${c.id}" ${careerActiveCourses.length>=5?'disabled title="Maximum 5 active courses"':''}>${hunterInternalIcon('graduation-cap')} Add course</button></div></div>${activeHtml}</section>`}
@@ -8130,7 +8132,7 @@ function renderRoutineDay() {
         : `<button class="hide-main" data-wd="${wd}" data-day="${iso}" data-key="${a.key}" title="Remove / replace">✕</button>`;
     return `<div class="routine-block ${a.work ? 'work' : ''} ${a.optional ? 'optional-activity' : ''} ${a.recoveryId ? 'recovery-mission' : ''} ${isDone ? 'done' : ''}">
       <span class="rb-time">${a.t}</span>
-      <div class="rb-body"><div class="rb-title">${hunterActivityTitle(a.title)}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">⏰</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
+      <div class="rb-body"><div class="rb-title">${hunterActivityTitle(a.title)}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
       <button class="rb-check ${isDone ? 'on' : ''}" data-day="${iso}" data-act="${a.recoveryId ? a.sourceAct : a.key}" ${a.recoveryId ? `data-recovery-complete="${a.recoveryId}" data-recovery-original="${a.recoveryOriginal}"` : ''}>${isDone ? '✓' : ''}</button>
     </div>`;
   }).join('');
@@ -8442,7 +8444,7 @@ document.addEventListener('click', async (e) => {
   const etBtn = e.target.closest('.edit-time');
   if (etBtn) {
     const key = etBtn.dataset.key, iso = etBtn.dataset.day, cur = etBtn.dataset.cur;
-    const r = await modal({ icon: '⏰', title: 'Edit time',
+    const r = await modal({ icon: hunterInternalIcon('clock'), title: 'Edit time',
       text: 'Set a new time (24h format, e.g. 18:30). The activity moves and re-sorts itself.',
       fields: [
         { type: 'text', label: 'New time', value: cur, placeholder: 'HH:MM' },
@@ -8966,16 +8968,11 @@ function ensureWishlistYearControl(dreams = S.dreams || []) {
 }
 
 /* ---------- WISHLIST EMOJI + LIFE PILLARS · V205 ---------- */
-const WISHLIST_EMOJI_GROUPS = [
-  { name: 'Everyday', items: [['✨','sparkles'],['⭐','star'],['🌟','glowing star'],['💎','diamond'],['🎁','gift'],['🛍️','shopping'],['💰','money'],['💳','card'],['💵','cash'],['🏆','trophy'],['🎯','target'],['🔥','fire'],['❤️','heart'],['🖤','black heart'],['💜','purple heart'],['💙','blue heart'],['💚','green heart'],['🤍','white heart'],['🫶','love'],['👑','crown']] },
-  { name: 'Tech & Gaming', items: [['💻','laptop'],['🖥️','desktop computer'],['⌨️','keyboard'],['🖱️','mouse'],['📱','phone'],['📲','mobile'],['📷','camera'],['🎧','headphones'],['🎵','music'],['🎮','gaming controller'],['🕹️','joystick'],['⌚','watch'],['🔋','battery'],['🔌','plug'],['📺','television'],['🎙️','microphone'],['🚀','rocket'],['🤖','robot'],['🧩','puzzle'],['🔧','tool']] },
-  { name: 'Style & Personal', items: [['👕','shirt'],['👟','shoes'],['🧥','jacket'],['👜','bag'],['🎒','backpack'],['👓','glasses'],['💄','makeup'],['🧴','lotion'],['🪞','mirror'],['💅','nails'],['🧢','cap'],['💍','ring'],['🧸','plush'],['🧼','soap'],['🪥','toothbrush'],['🧢','hat']] },
-  { name: 'Home', items: [['🏠','home'],['🛏️','bed'],['🛋️','sofa'],['🪑','chair'],['🪴','plant'],['🌿','leaf'],['🕯️','candle'],['💡','light bulb'],['🧹','broom'],['🧺','basket'],['🪟','window'],['🖼️','art'],['🍽️','dining'],['☕','coffee'],['🍳','cooking'],['🧊','ice']] },
-  { name: 'Fitness & Health', items: [['💪','muscle'],['🏋️','weightlifting'],['🏃','running'],['🚴','cycling'],['🧘','meditation'],['🥗','salad'],['🍎','apple'],['💧','water'],['🩺','health'],['🫀','heart health'],['⚽','soccer'],['🏀','basketball'],['🎾','tennis'],['🥊','boxing'],['🧗','climbing'],['🏊','swimming']] },
-  { name: 'Travel & Experiences', items: [['✈️','airplane'],['🚗','car'],['🚙','suv'],['🏍️','motorcycle'],['🚆','train'],['🗺️','map'],['🏖️','beach'],['🏔️','mountain'],['🌴','palm tree'],['🌅','sunrise'],['🌌','night sky'],['🌍','earth'],['⛺','camping'],['🎟️','ticket'],['🎡','ferris wheel'],['🏕️','camp']] },
-  { name: 'Learning & Work', items: [['📚','books'],['📖','book'],['✏️','pencil'],['📝','note'],['🎓','graduation'],['🧠','brain'],['💼','briefcase'],['📈','chart'],['🏅','medal'],['🗂️','files'],['🛠️','tools'],['🔬','science'],['🧪','experiment'],['🧑‍💻','developer'],['🌐','web'],['🔑','key']] },
-  { name: 'Miscellaneous', items: [['🐶','dog'],['🐱','cat'],['🐼','panda'],['🦊','fox'],['🐸','frog'],['🦋','butterfly'],['🌸','flower'],['🌻','sunflower'],['🍀','clover'],['🍓','strawberry'],['🍕','pizza'],['🍔','burger'],['🎨','art palette'],['🎬','movie'],['🎤','karaoke'],['🎉','celebration']] }
-];
+// V218 persisted token IDs: never renumber or reuse these mappings.
+const WISH_ICON_TOKENS = {"0": "banknote", "1": "bed-double", "2": "book-open", "3": "bot", "4": "brain", "5": "briefcase-business", "6": "camera", "7": "car", "8": "chart-line", "9": "clipboard-check", "10": "coffee", "11": "compass", "12": "credit-card", "13": "crown", "14": "droplet", "15": "droplets", "16": "dumbbell", "17": "film", "18": "flag", "19": "flame", "20": "folders", "21": "footprints", "22": "gamepad", "23": "gem", "24": "gift", "25": "globe", "26": "graduation-cap", "27": "headphones", "28": "heart", "29": "heart-pulse", "30": "house", "31": "laptop", "32": "leaf", "33": "library", "34": "map", "35": "motorcycle", "36": "music", "37": "phone", "38": "plane", "39": "rocket", "40": "scale", "41": "scissors", "42": "shirt", "43": "shopping-cart", "44": "sparkles", "45": "star", "46": "target", "47": "timer", "48": "trophy", "49": "user-round", "50": "wallet", "51": "zap"};
+const WISH_LEGACY_ICONS = {"🏍️": "motorcycle", "🏍": "motorcycle", "🚗": "car", "💻": "laptop", "📱": "phone", "🏠": "house", "📚": "book-open", "🐷": "piggy-bank", "🎯": "target", "✨": "sparkles", "❤️": "heart", "💰": "wallet", "🎮": "gamepad", "✈️": "plane", "🎧": "headphones", "👕": "shirt", "💪": "dumbbell", "🌍": "globe", "🎁": "gift", "⭐": "star", "💎": "gem", "🛍️": "shopping-cart", "🏆": "trophy", "🔥": "flame", "📷": "camera", "🎵": "music", "🤖": "bot", "📖": "book-open"};
+function wishIconMarkup(value){const v=String(value||'');const name=v.startsWith('i:')?WISH_ICON_TOKENS[v.slice(2)]:WISH_LEGACY_ICONS[v];return hunterInternalIcon(name||'sparkles');}
+const WISHLIST_EMOJI_GROUPS = [{"name": "Everyday", "items": [["i:44", "sparkles"], ["i:45", "star"], ["i:23", "gem"], ["i:24", "gift"], ["i:43", "shopping cart"], ["i:50", "wallet"], ["i:12", "credit card"], ["i:0", "banknote"], ["i:48", "trophy"], ["i:46", "target"], ["i:19", "flame"], ["i:28", "heart"], ["i:13", "crown"]]}, {"name": "Tech & Gaming", "items": [["i:31", "laptop"], ["i:37", "phone"], ["i:27", "headphones"], ["i:22", "gamepad"], ["i:6", "camera"], ["i:36", "music"], ["i:3", "bot"], ["i:51", "zap"]]}, {"name": "Style & Personal", "items": [["i:42", "shirt"], ["i:41", "scissors"], ["i:15", "droplets"], ["i:44", "sparkles"], ["i:49", "user round"]]}, {"name": "Home", "items": [["i:30", "house"], ["i:1", "bed double"], ["i:10", "coffee"], ["i:32", "leaf"]]}, {"name": "Fitness & Health", "items": [["i:16", "dumbbell"], ["i:29", "heart pulse"], ["i:40", "scale"], ["i:21", "footprints"], ["i:14", "droplet"], ["i:47", "timer"]]}, {"name": "Travel & Experiences", "items": [["i:35", "motorcycle"], ["i:7", "car"], ["i:38", "plane"], ["i:25", "globe"], ["i:11", "compass"], ["i:34", "map"], ["i:18", "flag"], ["i:17", "film"]]}, {"name": "Learning & Work", "items": [["i:2", "book open"], ["i:33", "library"], ["i:26", "graduation cap"], ["i:4", "brain"], ["i:5", "briefcase business"], ["i:8", "chart line"], ["i:20", "folders"], ["i:39", "rocket"], ["i:9", "clipboard check"]]}];
 const WISHLIST_PILLARS = [
   ['🫀','Health','Having the energy and capacity to live.'],
   ['🧠','Mental Well-being','Maintaining stability, control, and peace.'],
@@ -9055,8 +9052,8 @@ function wishlistEmojiGridMarkup(query='') {
     name: group.name,
     items: group.items.filter(([emoji,label]) => !q || emoji.includes(q) || label.includes(q))
   })).filter(group => group.items.length);
-  if (!groups.length) return '<div class="wish-emoji-empty-result">No emojis found. Try another word.</div>';
-  return groups.map(group => `<section class="wish-emoji-section"><h4>${esc(group.name)}</h4><div class="wish-emoji-grid">${group.items.map(([emoji,label]) => `<button type="button" class="wish-emoji-choice" data-wish-emoji-value="${emoji}" title="${esc(label)}" aria-label="${esc(label)}">${emoji}</button>`).join('')}</div></section>`).join('');
+  if (!groups.length) return '<div class="wish-emoji-empty-result">No icons found. Try another word.</div>';
+  return groups.map(group => `<section class="wish-emoji-section"><h4>${esc(group.name)}</h4><div class="wish-emoji-grid">${group.items.map(([emoji,label]) => `<button type="button" class="wish-emoji-choice" data-wish-emoji-value="${emoji}" title="${esc(label)}" aria-label="${esc(label)}">${wishIconMarkup(emoji)}</button>`).join('')}</div></section>`).join('');
 }
 function openWishlistEmojiPicker(dreamId) {
   const dream = (S.dreams || []).find(item => Number(item.id) === Number(dreamId));
@@ -9065,7 +9062,7 @@ function openWishlistEmojiPicker(dreamId) {
   const backdrop = document.createElement('div');
   backdrop.id = 'wish-feature-modal';
   backdrop.className = 'wish-feature-backdrop';
-  backdrop.innerHTML = `<section class="wish-feature-modal" role="dialog" aria-modal="true" aria-labelledby="wish-emoji-title"><header class="wish-feature-head"><div><small class="wish-feature-kicker">WISHLIST · PERSONAL ICON</small><h3 id="wish-emoji-title">Choose an emoji</h3><p>Pick a symbol for <b>${esc(dream.name)}</b>. Your choice will be saved.</p></div><button type="button" class="wish-feature-close" data-wish-feature-close aria-label="Close">✕</button></header><div class="wish-feature-body"><input class="wish-emoji-search" type="search" placeholder="Search emojis (e.g. laptop, travel, home)" aria-label="Search emojis" autocomplete="off"><div class="wish-emoji-results">${wishlistEmojiGridMarkup()}</div><footer class="wish-emoji-footer"><button type="button" class="wish-emoji-clear" data-wish-emoji-clear>Remove icon</button><small style="color:var(--mut,#a5a2b0);font-size:.68rem">${dream.emoji ? 'Current icon: '+esc(dream.emoji) : 'No icon selected'}</small></footer></div></section>`;
+  backdrop.innerHTML = `<section class="wish-feature-modal" role="dialog" aria-modal="true" aria-labelledby="wish-emoji-title"><header class="wish-feature-head"><div><small class="wish-feature-kicker">WISHLIST · PERSONAL ICON</small><h3 id="wish-emoji-title">Choose an icon</h3><p>Pick a symbol for <b>${esc(dream.name)}</b>. Your choice will be saved.</p></div><button type="button" class="wish-feature-close" data-wish-feature-close aria-label="Close">✕</button></header><div class="wish-feature-body"><input class="wish-emoji-search" type="search" placeholder="Search icons (e.g. laptop, travel, home)" aria-label="Search icons" autocomplete="off"><div class="wish-emoji-results">${wishlistEmojiGridMarkup()}</div><footer class="wish-emoji-footer"><button type="button" class="wish-emoji-clear" data-wish-emoji-clear>Remove icon</button><small style="color:var(--mut,#a5a2b0);font-size:.68rem">${dream.emoji ? 'Current icon: '+wishIconMarkup(dream.emoji) : 'No icon selected'}</small></footer></div></section>`;
   document.body.appendChild(backdrop);
   const search = backdrop.querySelector('.wish-emoji-search');
   const results = backdrop.querySelector('.wish-emoji-results');
@@ -9174,7 +9171,7 @@ function renderSuenos() {
         const remaining = Math.max(value - savedAmount, 0);
         const targetYear = Number.isInteger(Number(d.target_year)) && Number(d.target_year) >= 1900 ? Number(d.target_year) : '';
         return `<article class="dream-item wish-card ${claimed ? 'bought-item' : ''}">
-          <div class="wish-card-top"><div class="wish-card-title-group"><button type="button" class="wish-emoji-slot" data-wish-emoji-picker data-id="${d.id}" aria-label="Choose icon for ${esc(d.name)}" title="Choose emoji">${d.emoji ? esc(d.emoji) : '<span class="wish-emoji-plus">＋</span>'}</button><div class="wish-card-title-copy"><small>${claimed ? 'TARGET CLAIMED' : percent >= 100 ? 'READY TO CLAIM' : 'FUTURE ACQUISITION'}</small><h4 class="wish-inline-title" contenteditable="true" spellcheck="false" data-dream-name="${d.id}" role="textbox" aria-label="Edit target name">${esc(d.name)}</h4></div></div><div class="wish-year-card-tools"><label class="wish-priority-control"><span>PRIORITY</span><input class="wish-priority-edit" data-wish-priority-edit data-id="${d.id}" type="number" min="1" max="9999" step="1" value="${Number.isInteger(Number(d.priority)) && Number(d.priority) > 0 ? Number(d.priority) : ''}" placeholder="—" aria-label="Priority for ${esc(d.name)}"></label><label class="wish-year-card-control"><span>YEAR</span><input class="wish-year-edit" data-wish-year-edit data-id="${d.id}" type="number" min="1900" max="2200" step="1" value="${targetYear}" placeholder="No year" aria-label="Target year for ${esc(d.name)} (optional)"></label><button class="del-x" data-type="dream" data-id="${d.id}" aria-label="Delete wish">✕</button></div></div>
+          <div class="wish-card-top"><div class="wish-card-title-group"><button type="button" class="wish-emoji-slot" data-wish-emoji-picker data-id="${d.id}" aria-label="Choose icon for ${esc(d.name)}" title="Choose icon">${d.emoji ? wishIconMarkup(d.emoji) : '<span class="wish-emoji-plus">＋</span>'}</button><div class="wish-card-title-copy"><small>${claimed ? 'TARGET CLAIMED' : percent >= 100 ? 'READY TO CLAIM' : 'FUTURE ACQUISITION'}</small><h4 class="wish-inline-title" contenteditable="true" spellcheck="false" data-dream-name="${d.id}" role="textbox" aria-label="Edit target name">${esc(d.name)}</h4></div></div><div class="wish-year-card-tools"><label class="wish-priority-control"><span>PRIORITY</span><input class="wish-priority-edit" data-wish-priority-edit data-id="${d.id}" type="number" min="1" max="9999" step="1" value="${Number.isInteger(Number(d.priority)) && Number(d.priority) > 0 ? Number(d.priority) : ''}" placeholder="—" aria-label="Priority for ${esc(d.name)}"></label><label class="wish-year-card-control"><span>YEAR</span><input class="wish-year-edit" data-wish-year-edit data-id="${d.id}" type="number" min="1900" max="2200" step="1" value="${targetYear}" placeholder="No year" aria-label="Target year for ${esc(d.name)} (optional)"></label><button class="del-x" data-type="dream" data-id="${d.id}" aria-label="Delete wish">✕</button></div></div>
           <div class="wish-money-grid">
             <label><span>Target value</span><input class="d-edit money-live" inputmode="numeric" data-f="value" data-id="${d.id}" value="${Number(value).toLocaleString('es-CO')}" title="Target value"></label>
             <label><span>Saved</span><input class="d-edit money-live" inputmode="numeric" data-f="saved" data-id="${d.id}" value="${Number(savedAmount).toLocaleString('es-CO')}" title="Amount saved"></label>

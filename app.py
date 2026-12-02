@@ -23,7 +23,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 217  # V217 Hunter Visual Identity Full Transformation
+VERSION = 218  # V218 Hunter Visual Polish
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -3197,7 +3197,7 @@ def dream():
             return jsonify(error='Invalid emoji'), 400
         # Emoji and emoji variation/join characters are allowed; empty clears it.
         # Output is escaped in the frontend before rendering, so this is not HTML.
-        if emoji_value and not all(
+        if emoji_value and emoji_value not in ['i:0', 'i:1', 'i:2', 'i:3', 'i:4', 'i:5', 'i:6', 'i:7', 'i:8', 'i:9', 'i:10', 'i:11', 'i:12', 'i:13', 'i:14', 'i:15', 'i:16', 'i:17', 'i:18', 'i:19', 'i:20', 'i:21', 'i:22', 'i:23', 'i:24', 'i:25', 'i:26', 'i:27', 'i:28', 'i:29', 'i:30', 'i:31', 'i:32', 'i:33', 'i:34', 'i:35', 'i:36', 'i:37', 'i:38', 'i:39', 'i:40', 'i:41', 'i:42', 'i:43', 'i:44', 'i:45', 'i:46', 'i:47', 'i:48', 'i:49', 'i:50', 'i:51'] and not all(
             unicodedata.category(ch) in ('So', 'Sk', 'Mn', 'Cf')
             for ch in emoji_value
         ):
