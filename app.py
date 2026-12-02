@@ -23,7 +23,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 209  # V209 permanent custom weekday activities
+VERSION = 210  # V210 service credit-card installments and timeout handling
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -4764,17 +4764,17 @@ def _purchase_due_for_month(purchase, month_index):
     return max(min(cuota, scheduled, valor - abonado), 0)
 
 
-def _sync_service_card_charge(con, service, month_key):
+def _sync_service_card_charge(con, service, month_key, *, cuotas=1, start_key=None):
     """Create exactly one recurring service charge on its credit card for month_key."""
     service = dict(service)
     creditor = _card_creditor_for_method(service.get('method'))
     amount = max(0, int(service.get('amount') or 0))
     if not creditor or amount <= 0:
         return None
-    start_key = str(service.get('card_charge_from') or '').strip()
-    if start_key and str(month_key) < start_key:
+    configured_from = str(service.get('card_charge_from') or '').strip()
+    if configured_from and str(month_key) < configured_from:
         return None
-    idx = _plan_month_index(con, month_key)
+    idx = _plan_month_index(con, start_key or month_key)
     if idx < 0:
         return None
     link = con.execute(
@@ -4787,9 +4787,9 @@ def _sync_service_card_charge(con, service, month_key):
             purchase = dict(purchase)
             # Keep historical/partially-paid charges immutable. An unpaid current charge follows edits.
             if int(purchase.get('abonado') or 0) == 0:
-                con.execute('''UPDATE compras SET creditor=?, concepto=?, valor=?, cuotas=1, start=?,
+                con.execute('''UPDATE compras SET creditor=?, concepto=?, valor=?,
                                source_type='service', source_id=?, source_month=? WHERE id=?''',
-                            (creditor, str(service.get('name') or 'Service'), amount, idx,
+                            (creditor, str(service.get('name') or 'Service'), amount,
                              service['id'], month_key, purchase['id']))
                 con.execute('UPDATE service_card_charges SET amount=?, method=? WHERE service_id=? AND month_key=?',
                             (amount, service.get('method') or '', service['id'], month_key))
@@ -4797,7 +4797,7 @@ def _sync_service_card_charge(con, service, month_key):
     con.execute('''INSERT INTO compras
         (creditor, concepto, valor, cuotas, start, abonado, source_type, source_id, source_month)
         VALUES (?,?,?,?,?,0,'service',?,?)''',
-        (creditor, str(service.get('name') or 'Service'), amount, 1, idx, service['id'], month_key))
+        (creditor, str(service.get('name') or 'Service'), amount, cuotas, idx, service['id'], month_key))
     row = con.execute(
         "SELECT id FROM compras WHERE source_type='service' AND source_id=? AND source_month=? ORDER BY id DESC LIMIT 1",
         (service['id'], month_key)).fetchone()
@@ -4814,7 +4814,7 @@ def _remove_unpaid_service_card_charge(con, service_id, month_key, *, allow_clos
     # financial history.  Starting a new month must never erase it just because
     # the service row resets to Pending this month.  The escape hatch is reserved
     # for one-time migrations/repairs that explicitly opt in.
-    current_key = date.today().strftime('%Y-%m')
+    current_key = datetime.now(timezone(timedelta(hours=-5))).strftime('%Y-%m')
     if str(month_key) < current_key and not allow_closed_month:
         return False
     link = con.execute('SELECT * FROM service_card_charges WHERE service_id=? AND month_key=?',
@@ -4895,6 +4895,9 @@ def service_card_charge_toggle():
     month_key = str(j.get('month') or '').strip()
     if not month_key:
         return jsonify(error='Month is required'), 400
+    action = j.get('action')
+    if action not in (None, 'create', 'remove'):
+        return jsonify(error='Invalid card charge action'), 400
     _ensure_card_balance_schema(db())
     with transaction() as con:
         service = con.execute('SELECT * FROM services WHERE id=?', (sid,)).fetchone()
@@ -4905,7 +4908,7 @@ def service_card_charge_toggle():
             return jsonify(error='This service is not configured for a credit card'), 400
         if _plan_month_index(con, month_key) < 0:
             return jsonify(error='Month is outside the active plan'), 400
-        current_key = date.today().strftime('%Y-%m')
+        current_key = datetime.now(timezone(timedelta(hours=-5))).strftime('%Y-%m')
         if month_key > current_key:
             return jsonify(error='A recurring service can only be charged when its month arrives'), 409
         existing = con.execute(
@@ -4913,6 +4916,8 @@ def service_card_charge_toggle():
             (sid, month_key)
         ).fetchone()
         if existing:
+            if action == 'create':
+                return jsonify(ok=True, checked=True, month=month_key, compra_id=dict(existing)['compra_id'])
             # Closed months are immutable history.  Their card purchase remains
             # in compras/service_card_charges even though the next month renders
             # the service as Pending again.
@@ -4927,7 +4932,29 @@ def service_card_charge_toggle():
             return jsonify(ok=True, checked=False, month=month_key)
         # Historical backfill is still allowed when a closed month is missing a
         # record (useful for manual repair), but once created it becomes immutable.
-        compra_id = _sync_service_card_charge(con, service, month_key)
+        if action == 'remove':
+            return jsonify(ok=True, checked=False, month=month_key)
+        # Explicit installment terms apply only to new charges; the service
+        # month remains the source_month and payment history month.
+        cuotas = 1
+        first_month = month_key
+        if action == 'create' or 'cuotas' in j or 'start_month' in j:
+            try:
+                cuotas = int(j.get('cuotas'))
+                if isinstance(j.get('cuotas'), bool) or float(j.get('cuotas')) != cuotas:
+                    raise ValueError()
+            except (TypeError, ValueError, OverflowError):
+                return jsonify(error='Choose 1-60 installments'), 400
+            first_month = str(j.get('start_month') or '')
+            # Match the current calendar in Bogota, including December rollover.
+            now = datetime.now(timezone(timedelta(hours=-5)))
+            this_month = now.strftime('%Y-%m')
+            next_month = (now.replace(day=28) + timedelta(days=4)).strftime('%Y-%m')
+            if not 1 <= cuotas <= 60:
+                return jsonify(error='Choose 1-60 installments'), 400
+            if first_month not in (this_month, next_month) or _plan_month_index(con, first_month) < 0:
+                return jsonify(error='First installment must be this or next month within the active plan'), 400
+        compra_id = _sync_service_card_charge(con, service, month_key, cuotas=cuotas, start_key=first_month)
         if not compra_id:
             return jsonify(error='Could not create card charge for this month'), 400
         # V193: a service paid by credit card is still a real expense/payment event.
@@ -5473,7 +5500,7 @@ def service_new():
         return jsonify(error='Service name is required'), 400
     amount = max(0, int(j.get('amount') or 0))
     method = str(j.get('method') or 'Efectivo').strip()
-    current_key = date.today().strftime('%Y-%m')
+    current_key = datetime.now(timezone(timedelta(hours=-5))).strftime('%Y-%m')
     charge_from = current_key if _card_creditor_for_method(method) else ''
     _ensure_card_balance_schema(db())
     with transaction() as con:
@@ -5499,7 +5526,7 @@ def service_update():
         value = max(0, int(value or 0))
     else:
         value = str(value or '').strip()
-    current_key = date.today().strftime('%Y-%m')
+    current_key = datetime.now(timezone(timedelta(hours=-5))).strftime('%Y-%m')
     _ensure_card_balance_schema(db())
     with transaction() as con:
         row = con.execute('SELECT * FROM services WHERE id=?', (sid,)).fetchone()
@@ -5528,7 +5555,7 @@ def service_update():
 
 @app.delete('/api/service/<int:i>')
 def service_del(i):
-    current_key = date.today().strftime('%Y-%m')
+    current_key = datetime.now(timezone(timedelta(hours=-5))).strftime('%Y-%m')
     _ensure_card_balance_schema(db())
     with transaction() as con:
         _remove_unpaid_service_card_charge(con, i, current_key)
