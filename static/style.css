@@ -4934,3 +4934,23 @@ body.hunter-profile-open {
 .expense-form>.bank-picker>.bank-trigger{height:auto}
 .modal-card .bank-picker{margin-bottom:12px}
 @media(max-width:680px){.expense-form>.bank-picker{flex:0 0 auto}.bank-options[popover]{max-width:calc(100vw - 16px)}}
+
+/* V222 scoped visual refinements */
+.celebrate-icon>.hunter-inline-icon{width:1em;height:1em}
+#gymBaselineEdit{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:36px;min-height:36px;padding:6px;margin-inline-start:6px;border:1px solid #8d7548;border-radius:9px;background:rgba(212,175,55,.09);color:#e4bf70;cursor:pointer;text-decoration:none}
+#gymBaselineEdit .hunter-inline-icon{color:#e4bf70;width:18px;height:18px}
+#gymBaselineEdit:focus-visible,.gym-guide-section summary:focus-visible{outline:2px solid #e4bf70;outline-offset:2px}
+.gym-goal-row>span,.gym-goal-row>b{min-width:0;overflow-wrap:anywhere}
+.doc-body .gym-guide-section{padding:0;margin:0 0 8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);overflow:hidden}
+.doc-body .gym-guide-section:last-child{border-bottom:1px solid var(--line)}
+.gym-guide-section>summary{display:flex;align-items:center;gap:10px;padding:12px;min-height:44px;cursor:pointer;list-style:none;font-size:.88rem;font-weight:750;text-align:left}
+.gym-guide-section>summary::-webkit-details-marker{display:none}
+.gym-guide-section>summary>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gym-guide-section>summary::after{content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 4px 4px 0;flex:none}
+.gym-guide-section[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
+.gym-guide-section[open]>summary{border-bottom:1px solid var(--line)}
+.gym-guide-content{padding:8px 12px 12px;overflow-wrap:anywhere}
+.gym-trainer-card .trainer-finding>div{min-width:0;overflow-wrap:anywhere}
+.gym-trainer-card .trainer-finding>span,.gym-trainer-card .trainer-action-btn>span,.gym-trainer-card .trainer-prompt-btn>span{color:#f4f4f8}
+#petBubble .hunter-inline-icon{width:1.15em;height:1.15em;vertical-align:-.2em}
+@media(max-width:600px){.gym-goal-row:has(#gymBaselineEdit){flex-wrap:wrap;align-items:flex-start}.gym-goal-row:has(#gymBaselineEdit)>b{width:100%;text-align:left;line-height:1.7}#gymBaselineEdit{min-width:44px;min-height:44px}.gym-guide-section>summary{font-size:.84rem}.gym-guide-content{font-size:.85rem}}
