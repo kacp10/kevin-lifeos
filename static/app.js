@@ -284,7 +284,15 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + button.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 216;
+const FRONT_V = 217;
+// V217 · Local presentation-only SVGs. Never store SVG markup in profile or routine data.
+const HUNTER_INTERNAL_ICON_PATHS = {"layout-dashboard": "<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>", "swords": "<path d=\"m14.5 17.5 3 3 3-3-3-3M13 19l6-6M3 3l3 .5L17 14.5M3 3l.5 3L14.5 17M9.5 14.5 6 18M6 15l3 3M3 21l3-3M14 10l6.5-6.5L21 3l-3 .5-6 6\"/>", "flame": "<path d=\"M8.5 14.5A6 6 0 0 1 12 3c.5 3 2 4.5 4 6.5 1.5 1.5 3 3.5 3 6A7 7 0 1 1 5 15c0-1.5.5-3 1-4 0 2 1 3 2.5 3.5Z\"/><path d=\"M12 21a3 3 0 0 0 3-3c0-1.5-1-2.5-3-4-2 1.5-3 2.5-3 4a3 3 0 0 0 3 3Z\"/>", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "dumbbell": "<path d=\"m6.5 17.5 11-11M4 21l2-2M18 6l2-2\"/><rect x=\"3\" y=\"12\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 5.5 17)\"/><rect x=\"16\" y=\"2\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 18.5 7)\"/>", "sparkles": "<path d=\"M9.5 3 11.6 8.4 17 10.5l-5.4 2.1L9.5 18l-2.1-5.4L2 10.5l5.4-2.1L9.5 3ZM19 3v4M17 5h4M18 13l1.5 3.5L23 18l-3.5 1.5L18 23l-1.5-3.5L13 18l3.5-1.5L18 13Z\"/>", "circle-play": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m10 8 6 4-6 4V8Z\"/>", "book-open": "<path d=\"M12 7v14M3 4h4a5 5 0 0 1 5 5 5 5 0 0 1 5-5h4v15h-4a5 5 0 0 0-5 2 5 5 0 0 0-5-2H3V4Z\"/>", "trophy": "<path d=\"M8 21h8M12 17v4M7 4h10v8a5 5 0 0 1-10 0V4ZM7 6H4v3a4 4 0 0 0 3 4M17 6h3v3a4 4 0 0 1-3 4\"/>", "calendar-days": "<path d=\"M8 2v4M16 2v4M3 10h18\"/><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01\"/>", "chart-no-axes-column": "<path d=\"M4 20V12M10 20V4M16 20V9M22 20V15\"/>", "lock-open": "<path d=\"M7 11V7a5 5 0 0 1 9-3M12 15v3\"/><rect x=\"4\" y=\"11\" width=\"16\" height=\"11\" rx=\"2\"/>", "receipt": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 13h8\"/>", "shopping-cart": "<path d=\"M2 3h3l3 13h12l2-10H6\"/><circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"19\" cy=\"20\" r=\"1\"/>", "list-checks": "<path d=\"m3 6 2 2 4-4M11 6h10M3 15l2 2 4-4M11 15h10\"/>", "calendar-clock": "<path d=\"M12 21H4V5h16v6M8 2v6M16 2v6M4 10h16M17 14v4l3 1\"/>", "wallet": "<path d=\"M20 8V5H4v14h16v-5M16 9h6v5h-6a2.5 2.5 0 0 1 0-5Z\"/>", "landmark": "<path d=\"m3 8 9-5 9 5ZM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18\"/>", "piggy-bank": "<path d=\"M5 10C5 5 15 3 19 8l3 1v5l-3 1-2 4h-3v-3H8v3H5l-2-5H1v-4h4M13 7h3\"/>", "flag": "<path d=\"M5 22V3c5-4 9 4 15 0v12c-6 4-10-4-15 0\"/>", "receipt-text": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 12h8M8 15h5\"/>", "credit-card": "<path d=\"M2 9h20M6 15h4\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"3\"/>", "skull": "<path d=\"M8 20v-3a8 8 0 1 1 8 0v3ZM10 17v3M14 17v3\"/><circle cx=\"9\" cy=\"10\" r=\"1\"/><circle cx=\"15\" cy=\"10\" r=\"1\"/>", "refresh-cw": "<path d=\"M20 7a9 9 0 0 0-15-1L2 10M2 4v6h6M4 17a9 9 0 0 0 15 1l3-4M16 14h6v6\"/>", "pencil": "<path d=\"m15 4 5 5M3 21l5-1L21 7l-5-5L3 15Z\"/>", "triangle-alert": "<path d=\"M12 3 2 21h20ZM12 9v5M12 17h.01\"/>", "circle-check": "<path d=\"m7 12 3 3 7-7\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "x": "<path d=\"m6 6 12 12M18 6 6 18\"/>", "map": "<path d=\"m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17\"/>", "scroll-text": "<path d=\"M5 18V5a3 3 0 0 1 3-3h11v15M5 18a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3H10a3 3 0 0 1-5 0M9 7h6M9 11h6\"/>", "settings": "<path d=\"m9 3 1-1h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "calendar-plus": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M12 13v6M9 16h6\"/>", "brain": "<path d=\"M12 4C9-1 3 3 5 7c-5 2-4 8 0 9-1 5 5 7 7 3 3 4 9 2 7-3 4-2 5-7 0-9 1-5-5-8-7-3ZM12 4v15M5 7l3 3M19 7l-3 3M5 16l3-3M19 16l-3-3\"/>", "bed-double": "<path d=\"M3 20V5M21 20V10H3M3 16h18M7 10V6h10v4M7 7h4M13 7h4\"/>", "droplet": "<path d=\"M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z\"/>", "heart-handshake": "<path d=\"M3 9c-4-6 5-10 9-4 4-6 13-2 9 4l-9 11-9-11ZM7 12l5-5 5 5M9 15l3 3M12 12l3 3\"/>", "moon": "<path d=\"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z\"/>", "briefcase-business": "<path d=\"M3 7h18v14H3ZM8 7V3h8v4M3 12h18M10 12v3h4v-3\"/>", "droplets": "<path d=\"M8 3C5 7 3 10 3 13a5 5 0 0 0 10 0C13 10 11 7 8 3ZM17 8c-3 4-4 6-4 9a4 4 0 0 0 8 0c0-3-1-5-4-9Z\"/>", "scissors": "<path d=\"m7 7 14 14M7 17 21 3\"/><circle cx=\"5\" cy=\"5\" r=\"3\"/><circle cx=\"5\" cy=\"19\" r=\"3\"/>", "washing-machine": "<path d=\"M3 2h18v20H3ZM3 7h18M6 4h.01M10 4h.01\"/><circle cx=\"12\" cy=\"14\" r=\"5\"/>", "ruler": "<path d=\"m3 15 12-12 6 6L9 21ZM7 11l3 3M11 7l3 3M15 3l3 3\"/>", "clipboard-check": "<path d=\"M8 4H5v18h14V4h-3M8 2h8v5H8ZM8 14l3 3 5-6\"/>", "book-marked": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M9 3v9l3-2 3 2V3\"/>", "folders": "<path d=\"M3 6h7l2 2h9v12H3ZM5 3h7l2 2h6\"/>", "messages-square": "<path d=\"M3 3h14v11H8l-5 4ZM8 17h9l4 4V8h-2\"/>", "history": "<path d=\"M3 12a9 9 0 1 1 3 7M3 5v7h7M12 7v5l4 2\"/>", "rocket": "<path d=\"M7 15 3 21l6-2M9 14l-2-4 3-5c3-3 7-4 11-2 1 5-1 9-4 12l-5 3ZM15 18l1 3 4-5v-3\"/>", "graduation-cap": "<path d=\"m2 9 10-5 10 5-10 5ZM6 11v6c4 3 8 3 12 0v-6M22 9v8\"/>", "compass": "<path d=\"m15 9-2 4-4 2 2-4Z\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "award": "<path d=\"m8 15-3 7 7-3 7 3-3-7\"/><circle cx=\"12\" cy=\"9\" r=\"6\"/>", "user-round": "<path d=\"M4 22v-3a8 8 0 0 1 16 0v3\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "chart-line": "<path d=\"M3 3v18h18M6 15l5-5 4 4 6-8\"/>", "biceps-flexed": "<path d=\"M5 13c-2-6 3-9 5-10l3 3-2 4c6-2 11 2 10 7-1 4-8 5-13 3-4-1-6-4-3-7ZM8 13l3-3\"/>", "footprints": "<path d=\"M8 3c-4 0-5 7-2 9s6-2 5-5-1-4-3-4ZM16 11c-4 0-5 7-2 9s6-2 5-5-1-4-3-4Z\"/>", "zap": "<path d=\"m13 2-10 12h8l-1 8 11-13h-8Z\"/>", "leaf": "<path d=\"M3 21c5-9 9-11 16-14M5 17C-1 5 12 4 22 2c-1 13-7 20-17 15Z\"/>", "timer": "<path d=\"M12 8v5l3 2M9 2h6M19 5l2-2\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>", "scale": "<path d=\"M3 3h18v18H3ZM7 10a5 5 0 0 1 10 0M12 10l3-3\"/>", "heart-pulse": "<path d=\"M3 8c-3-6 5-8 9-3 4-5 12-3 9 3l-9 13-9-13ZM3 12h5l2-4 3 8 2-4h6\"/>", "eye": "<path d=\"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "radio": "<path d=\"M2 10a14 14 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 19h.01\"/>", "image-plus": "<path d=\"M3 3h12v18H3ZM3 17l5-5 7 7M18 3v8M14 7h8\"/>", "plus-circle": "<path d=\"M12 7v10M7 12h10\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "book": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17\"/>", "calendar-range": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M7 14h10M7 17h7\"/>", "trending-up": "<path d=\"m3 17 7-7 4 4 7-8M15 6h6v6\"/>", "search": "<path d=\"m16 16 5 5\"/><circle cx=\"10\" cy=\"10\" r=\"7\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3\"/>", "book-plus": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M12 7v8M8 11h8\"/>", "sword": "<path d=\"M3 21l5-5M3 14l7 7M7 15 19 3h3v3L10 18\"/>", "crown": "<path d=\"m3 6 5 5 4-8 4 8 5-5-3 14H6Z\"/>", "shield-check": "<path d=\"M12 2 3 6v7c0 5 9 9 9 9s9-4 9-9V6ZM8 12l3 3 5-6\"/>", "medal": "<path d=\"m7 2 5 9 5-9M5 2h14\"/><circle cx=\"12\" cy=\"16\" r=\"6\"/>", "star": "<path d=\"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z\"/>", "library": "<path d=\"M3 3h4v18H3ZM9 3h4v18H9ZM15 4l4-1 4 17-4 1Z\"/>", "layers": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "hexagon": "<path d=\"m12 2 9 5v10l-9 5-9-5V7Z\"/>", "badge-check": "<path d=\"m12 2 3 3 4 1 1 4 2 2-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-2 1-4 4-1ZM8 12l3 3 5-6\"/>", "gem": "<path d=\"m3 8 4-5h10l4 5-9 13ZM3 8h18M7 3l5 18 5-18\"/>"};
+const HUNTER_MEDAL_ICONS = {"first-payment": "sword", "debt-slayer": "skull", "debt-hunter": "skull", "warlord": "swords", "liberator": "crown", "month-conqueror": "shield-check", "iron-streak": "flame", "unstoppable": "zap", "year-veteran": "medal", "haki-master-legacy": "eye", "first-goal": "target", "triple-conquest": "compass", "field-operator": "clipboard-check", "student": "graduation-cap", "specialist": "star", "reader": "book-open", "archivist": "library", "skill-master": "brain", "first-professional-skill": "sparkles", "skill-collector": "layers", "reliable-specialist": "hexagon", "proof-of-mastery": "badge-check", "training-arc": "dumbbell", "dream-saver": "piggy-bank", "big-saver": "gem"};
+const HUNTER_ACTIVITY_ICONS = {"🛏️ Room reset": "bed-double", "💧 Water + gratitude": "droplet", "🙏 Gratitude": "heart-handshake", "🌙 Hunter Rest": "moon", "💼 WORK (locked)": "briefcase-business", "💼 WORK Saturday (locked)": "briefcase-business", "Gym 🏋️": "dumbbell", "📖 Read": "book-open", "🧴 Skincare PM": "droplets", "💈 Get a haircut": "scissors", "🧺 Do the laundry": "washing-machine", "📏 Take your measurements": "ruler", "🧑‍🏫 Trainer check-in": "clipboard-check"};
+function hunterActivityTitle(title){const name=Object.prototype.hasOwnProperty.call(HUNTER_ACTIVITY_ICONS,title)?HUNTER_ACTIVITY_ICONS[title]:null;return name?hunterInternalIcon(name)+" "+esc(title==="Gym 🏋️"?"Gym":String(title).replace(/^\S+\s+/,"")):title;}
+const HUNTER_PILLAR_ICONS = {"Health": "heart-pulse", "Mental Well-being": "brain", "Finances": "wallet", "Career": "briefcase-business", "Appearance": "sparkles", "Relationships": "heart-handshake", "Purpose": "compass"};
+function hunterInternalIcon(name){const path=Object.prototype.hasOwnProperty.call(HUNTER_INTERNAL_ICON_PATHS,name)?HUNTER_INTERNAL_ICON_PATHS[name]:null;return path?`<svg class="hunter-inline-icon" data-hunter-icon="${name}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`:"";}
+
 const V170_ACTIVITY_EFFECTIVE_DAY = '2026-08-13';
 let MES = 0;   // mes seleccionado en Inicio (0 = julio 2026)
 let ANIME_FILTRO = 'todos';
@@ -1019,7 +1027,7 @@ function openLanguageNotebook(kind) {
 async function editLanguageSource(existing = null) {
   const cfg = existing || {language:'English',book:'',level:'',unit:'',pages:'',topic:'',grammar:''};
   const result = await modal({
-    icon:'📘', title:existing ? 'Edit study lesson' : 'Add study lesson',
+    icon:hunterInternalIcon('book-marked'), title:existing ? 'Edit study lesson' : 'Add study lesson',
     text:'Save one lesson or study focus. Topics and grammar may contain several items separated by commas or semicolons.',
     fields:[
       {type:'text',label:'Language',value:cfg.language || 'English',placeholder:'English'},
@@ -1053,7 +1061,7 @@ async function configureLanguageHunterSource(force = false) {
   const options = rows.map(x=>({v:x.id,t:`${x.book || 'Source'} · ${x.unit || 'No unit'} · ${x.topic || 'No topic'}`}));
   options.push({v:'__new__',t:'＋ Add a new lesson/source'});
   const choice = await modal({
-    icon:'🗂️', title:'English study lessons',
+    icon:hunterInternalIcon('folders'), title:'English study lessons',
     text:'Choose the lesson you want to use today. Previous session records keep their original lesson even when you switch the active one.',
     fields:[{type:'select',label:'Active lesson',value:cfg.id || rows[0].id,options}], okText:'Continue'
   });
@@ -1322,8 +1330,8 @@ function openLanguageMissionModal(day, wd) {
       <div class="language-mission-top"><div><span>LANGUAGE HUNTER · ${esc(DIAS[wd].toUpperCase())}</span><h3>${chosen?englishDailyIcon(chosen.route):''}${esc(titulo)}</h3></div><button type="button" class="language-mission-close" aria-label="Close">✕</button></div>
       ${chosen?`<div class="language-source-strip"><div><small>${esc(englishDailyName(englishWeeklyRoute(wd)).toUpperCase())} · ${esc(IMMERSION_MODES[chosen.mode].label)}</small><b>${esc(immersionResource(chosen.log?.resource)?.name||"Free exploration")}</b><span>${esc(chosen.log?.title||"Choose your own content")}</span></div><button type="button" data-immersion-log>Field log</button></div><div class="language-notebook-toolbar"><button type="button" data-immersion-hub>Resources</button><button type="button" data-immersion-change ${immersionLocked(day)?"disabled":""}>Change adventure</button><button type="button" data-immersion-shadow>Shadowing</button></div>`:`<div class="language-source-strip"><div><small>ACTIVE LESSON · ${cfg.sourceCount} SAVED</small><b>${esc(cfg.book||"Optional study material")}${cfg.level?' · '+esc(cfg.level):''}</b><span>${esc(cfg.unit||'No unit')}${cfg.pages?' · pages '+esc(cfg.pages):''}</span></div><button type="button" data-language-edit-source>Edit</button></div>
       <div class="language-topic-line"><span>${esc(cfg.topic)}</span>${cfg.grammar?`<b>${esc(cfg.grammar)}</b>`:''}</div>`}
-      ${chosen?`<details class="eng-insights eng-insights-recommend"><summary>Recommended resources · ${esc(chosen.route)}</summary><div class="eng-test-links">${immersionRecommendation(chosen.route).filter(x=>x.url).slice(0,5).map(immersionLink).join('')}</div><p class="hint">Choose any content you enjoy. Study lessons are optional.</p></details>`:''}<div class="language-notebook-toolbar"><button type="button" data-arena-lesson>Study lessons</button><button type="button" data-arena-natural>Natural English</button>${!chosen?'<button type="button" data-arena-resources>Resources</button>':''}</div><div class="language-mission-steps">${stepRows}</div>
-      <div class="language-notebook-toolbar language-notebook-toolbar-three"><button type="button" data-language-errors>✎ Errors <b>${languageErrors().filter(x=>x.status!=='Mastered').length}</b></button><button type="button" data-language-phrases>◆ Phrases <b>${languagePhrases().length}</b></button><button type="button" data-language-history>▤ Sessions <b>${languageSessions().length}</b></button></div>
+      ${chosen?`<details class="eng-insights eng-insights-recommend"><summary>Recommended resources · ${esc(chosen.route)}</summary><div class="eng-test-links">${immersionRecommendation(chosen.route).filter(x=>x.url).slice(0,5).map(immersionLink).join('')}</div><p class="hint">Choose any content you enjoy. Study lessons are optional.</p></details>`:''}<div class="language-notebook-toolbar"><button type="button" data-arena-lesson>${hunterInternalIcon('book-marked')} Study lessons</button><button type="button" data-arena-natural>Natural English</button>${!chosen?'<button type="button" data-arena-resources>Resources</button>':''}</div><div class="language-mission-steps">${stepRows}</div>
+      <div class="language-notebook-toolbar language-notebook-toolbar-three"><button type="button" data-language-errors>${hunterInternalIcon('pencil')} Errors <b>${languageErrors().filter(x=>x.status!=='Mastered').length}</b></button><button type="button" data-language-phrases>${hunterInternalIcon('messages-square')} Phrases <b>${languagePhrases().length}</b></button><button type="button" data-language-history>${hunterInternalIcon('history')} Sessions <b>${languageSessions().length}</b></button></div>
       <div class="language-mission-actions language-mission-actions-v123"><button type="button" class="btn-ghost" data-language-ai>AI Training Arena</button><button type="button" class="btn-ghost" data-language-import>Import AI session result</button><button type="button" class="m-ok language-complete" disabled>Complete mission ✓</button></div>
       <small class="language-save-note">Every step is saved immediately. Close and continue later without losing progress.</small>
     </div>`;
@@ -2150,10 +2158,10 @@ function renderWorkout() {
   const box=document.getElementById('workoutBox'); if(!box)return;
   const sel=document.getElementById('workoutDay'), todayWd=new Date().getDay();
   const workoutPlan=activeWorkoutPlan(), planMode=getGymPrefs().routineMode||'classic';
-  if(sel && sel.dataset.planMode!==planMode){ let opts=`<option value="today">Today · ${DAY_NAMES[todayWd]}</option>`; [1,2,3,4,5].forEach(w=>opts+=`<option value="${w}">${workoutPlan[w].title}</option>`); opts+=`<option value="rest">🌿 Rest day</option>`; sel.innerHTML=opts; sel.dataset.ready='1'; sel.dataset.planMode=planMode; sel.value=GYM_PLAN_SEL||'today'; if(!sel.dataset.bound){sel.dataset.bound='1';sel.addEventListener('change',()=>{GYM_PLAN_SEL=sel.value;renderWorkout();});} }
+  if(sel && sel.dataset.planMode!==planMode){ let opts=`<option value="today">Today · ${DAY_NAMES[todayWd]}</option>`; [1,2,3,4,5].forEach(w=>opts+=`<option value="${w}">${esc(workoutPlan[w].title.replace(/^\S+\s/,''))}</option>`); opts+=`<option value="rest">Rest day</option>`; sel.innerHTML=opts; sel.dataset.ready='1'; sel.dataset.planMode=planMode; sel.value=GYM_PLAN_SEL||'today'; if(!sel.dataset.bound){sel.dataset.bound='1';sel.addEventListener('change',()=>{GYM_PLAN_SEL=sel.value;renderWorkout();});} }
   let wd=(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')?todayWd:(GYM_PLAN_SEL==='rest'?0:+GYM_PLAN_SEL), plan=workoutPlan[wd]||workoutPlan[0];
-  const titleEl=document.getElementById('workoutTitle'); if(titleEl) titleEl.textContent=(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')?`🔥 Today · ${plan.title.replace(/^\S+\s/,'')}`:plan.title;
-  if(plan.rest){ box.innerHTML=`<div class="rest-day"><div class="big">🌿</div><p><b>Rest day.</b> Recovery is part of the training arc.</p><p class="hint">Walk, mobility or gentle stretching only.</p></div>`; return; }
+  const titleEl=document.getElementById('workoutTitle'); if(titleEl){const today=GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today';const iconMap={'💪':'biceps-flexed','🦾':'dumbbell','🦵':'footprints','🎯':'target','🔥':'flame','⚡':'zap','🏴':'flag','🌿':'leaf'};titleEl.innerHTML=hunterInternalIcon(iconMap[plan.title.split(' ')[0]]||'flame')+' '+esc((today?'Today · ':'')+plan.title.replace(/^\S+\s/,''));}
+  if(plan.rest){ box.innerHTML=`<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p><b>Rest day.</b> Recovery is part of the training arc.</p><p class="hint">Walk, mobility or gentle stretching only.</p></div>`; return; }
   const prefs=gymTimerPrefs(), block=gymBlockState();
   const blockLabel=block.deloadActive?`Deload until ${block.deloadUntil.slice(5)}`:`Block ${(+getGymPrefs().blockNumber||1)} · Week ${block.weeks}/${block.length}`;
   const toolbar=`<div class="gym-hunter-bar"><span>◆ TRAINING SYSTEM</span><button data-gym-timer-settings title="Timer settings">?</button><button class="gym-block-pill ${block.due?'due':''}" data-gym-block-review title="Review training block">${blockLabel}${block.due?' · Review':''}</button><small>${Object.keys(EXERCISE_DB).length} illustrated exercises · adaptive metrics</small></div>`;
@@ -2232,7 +2240,7 @@ function exercisePickerModal(origId, wd) {
   const back = document.createElement('div');
   back.className = 'modal-back doc-back';
   back.innerHTML = `<div class="modal-card doc-card alt-card">
-    <div class="doc-head"><h3>🔄 Replace exercise</h3><button class="doc-x" title="Close">✕</button></div>
+    <div class="doc-head"><h3>${hunterInternalIcon('refresh-cw')} Replace exercise</h3><button class="doc-x" title="Close">✕</button></div>
     <div class="doc-body alt-body">${html}</div></div>`;
   document.body.appendChild(back);
   requestAnimationFrame(() => back.classList.add('show'));
@@ -2254,7 +2262,7 @@ document.getElementById('workoutBox')?.addEventListener('click', async (e) => {
   const settings=e.target.closest('[data-gym-timer-settings]');
   if(settings){
     const p=getGymPrefs(), back=document.createElement('div'); back.className='modal-back doc-back';
-    back.innerHTML=`<div class="modal-card doc-card gym-settings-card"><div class="doc-head"><h3>◆ Gym timers</h3><button class="doc-x">✕</button></div><div class="doc-body"><label class="toggle-line"><span>Auto-start rest timer</span><input id="gymAutoRest" type="checkbox" ${p.autoRest!==false?'checked':''}></label><label class="toggle-line"><span>Sound at zero</span><input id="gymTimerSound" type="checkbox" ${p.timerSound!==false?'checked':''}></label><label class="toggle-line"><span>Vibration</span><input id="gymTimerVibration" type="checkbox" ${p.timerVibration!==false?'checked':''}></label><label class="toggle-line"><span>Minimize after start</span><input id="gymTimerMinimize" type="checkbox" ${p.timerMinimize===true?'checked':''}></label><p class="hint">Timed exercises use seconds. Bodyweight exercises hide kilograms unless you add weight or assistance.</p><button class="m-ok" id="gymTimerSave">Save</button></div></div>`;
+    back.innerHTML=`<div class="modal-card doc-card gym-settings-card"><div class="doc-head"><h3>${hunterInternalIcon('timer')} Gym timers</h3><button class="doc-x">✕</button></div><div class="doc-body"><label class="toggle-line"><span>Auto-start rest timer</span><input id="gymAutoRest" type="checkbox" ${p.autoRest!==false?'checked':''}></label><label class="toggle-line"><span>Sound at zero</span><input id="gymTimerSound" type="checkbox" ${p.timerSound!==false?'checked':''}></label><label class="toggle-line"><span>Vibration</span><input id="gymTimerVibration" type="checkbox" ${p.timerVibration!==false?'checked':''}></label><label class="toggle-line"><span>Minimize after start</span><input id="gymTimerMinimize" type="checkbox" ${p.timerMinimize===true?'checked':''}></label><p class="hint">Timed exercises use seconds. Bodyweight exercises hide kilograms unless you add weight or assistance.</p><button class="m-ok" id="gymTimerSave">Save</button></div></div>`;
     document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show')); const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),250)}; back.querySelector('.doc-x').onclick=close; back.onclick=x=>{if(x.target===back)close()};
     back.querySelector('#gymTimerSave').onclick=async()=>{p.autoRest=back.querySelector('#gymAutoRest').checked;p.timerSound=back.querySelector('#gymTimerSound').checked;p.timerVibration=back.querySelector('#gymTimerVibration').checked;p.timerMinimize=back.querySelector('#gymTimerMinimize').checked;await saveGymPrefs(p);close();toast('Gym timer settings saved');}; return;
   }
@@ -2360,7 +2368,7 @@ async function openGymWeeklyCheckin() {
 }
 async function openGymWeightLog() {
   const g=getGym(), latest=gymTrainerWeights(g).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  const r=await modal({icon:'⚖️',title:"Today's weight",text:'Morning weight is best. Several entries create a reliable weekly average.',fields:[{type:'number',min:0,label:'Weight (kg)',value:latest?.weight??'',placeholder:'e.g. 77.2'}],okText:'Save weight'});
+  const r=await modal({icon:hunterInternalIcon('scale'),title:"Today's weight",text:'Morning weight is best. Several entries create a reliable weekly average.',fields:[{type:'number',min:0,label:'Weight (kg)',value:latest?.weight??'',placeholder:'e.g. 77.2'}],okText:'Save weight'});
   if(!r)return false;
   const w=Number(String(r[0]||'').replace(',','.'));
   if(!w){toast('Enter a valid weight');return false;}
@@ -3089,7 +3097,7 @@ function renderTodos() {
   const todos = S.todos || [];
   const pendientes = todos.filter(t => !t.done);
   const btn = document.getElementById('openTodoBtn');
-  if (btn) btn.innerHTML = '📝 To-do' + (pendientes.length ? ` <span class="shop-count">${pendientes.length}</span>` : '');
+  if (btn) btn.innerHTML = hunterInternalIcon('list-checks')+' To-do' + (pendientes.length ? ` <span class="shop-count">${pendientes.length}</span>` : '');
   if (!cont) return;
   if (!todos.length) {
     cont.innerHTML = `<div class="todo-empty-note">
@@ -3382,7 +3390,7 @@ function renderShopping() {
     .sort((a, b) => (b.bought_at || '').localeCompare(a.bought_at || ''));
   // contador en el botón del header (ítems pendientes, sin abrir el modal)
   const btn = document.getElementById('openShoppingBtn');
-  if (btn) btn.innerHTML = '🛒 Shopping' + (activos.length ? ` <span class="shop-count">${activos.length}</span>` : '');
+  if (btn) btn.innerHTML = hunterInternalIcon('shopping-cart')+' Shopping' + (activos.length ? ` <span class="shop-count">${activos.length}</span>` : '');
 
   if (!activos.length) {
     cont.innerHTML = '<p class="hint">Nothing on the list. Add what you need above. 🛒</p>';
@@ -3415,7 +3423,7 @@ function renderShopping() {
     if (!comprados.length) {
       hist.innerHTML = '';
     } else {
-      hist.innerHTML = `<details class="shop-hist"><summary>🧾 Purchase history (${comprados.length})</summary>` +
+      hist.innerHTML = `<details class="shop-hist"><summary>${hunterInternalIcon('receipt-text')} Purchase history (${comprados.length})</summary>` +
         comprados.map(it => {
           const mLogo = (payMethod(it.method) || {}).logo || '';
           return `<div class="shop-hist-row">
@@ -3462,7 +3470,7 @@ function renderFreedom() {
   panel.innerHTML = `
     <div class="freedom-top">
       <div>
-        <div class="freedom-label">🔓 Your road to freedom</div>
+        <div class="freedom-label">${hunterInternalIcon('lock-open')} Your road to freedom</div>
         <div class="freedom-sub">${enemigosVivos} ${enemigosVivos === 1 ? 'enemy' : 'enemies'} left · ${fmt(rest)} to go</div>
       </div>
       <div class="freedom-pct">${pct.toFixed(1)}%</div>
@@ -3470,7 +3478,7 @@ function renderFreedom() {
     <div class="freedom-bar"><i style="width:0%" data-w="${pct}"></i></div>
     <div class="freedom-foot">
       <span>Paid: <b>${fmt(dmg)}</b> of ${fmt(init)}</span>
-      ${fechaLibre ? `<span>At this pace: free by <b>${fechaLibre}</b> 🏁</span>` : '<span>Log payments to estimate your freedom date</span>'}
+      ${fechaLibre ? `<span>At this pace: free by <b>${fechaLibre}</b> ${hunterInternalIcon('flag')}</span>` : '<span>Log payments to estimate your freedom date</span>'}
     </div>`;
   // animación: la barra crece desde 0
   requestAnimationFrame(() => {
@@ -3922,7 +3930,7 @@ function preguntaPagoDelDia() {
     if ((Date.now() - last.getTime()) < 8 * 3600 * 1000) return;   // aún dentro de las 8h
   }
   setTimeout(async () => {
-    const r = await modal({ icon: '💰', title: 'Payday!',
+    const r = await modal({ icon: hunterInternalIcon('calendar-clock'), title: 'Payday!',
       text: `Today is a payday (${mk}). Did your salary arrive yet?`,
       okText: 'Yes, register it', extraBtn: 'Not yet' });
     if (r === 'EXTRA' || r === null) {
@@ -3979,7 +3987,7 @@ function renderChecklist(i, deudas) {
       return `<div class="check-item on-card" data-item="${s.name}" data-mk="${mk}" data-service-id="${s.id}" data-val="${Number(s.amount)||0}" data-method="${esc(s.method || '')}" data-oncard="1">
         <div class="box card-box-mini" title="Paid on card this month — already in your card debt">💳</div>
         <div class="cmid">
-          <span class="cname">${esc(s.name)} <button class="svc-edit" data-id="${s.id}" title="Edit">✎</button></span>
+          <span class="cname">${esc(s.name)} <button class="svc-edit" data-id="${s.id}" title="Edit">${hunterInternalIcon('pencil')}</button></span>
           <small>${monthCardMethod.logo} ${esc(monthCardMethod.label)} · on card this month <span class="oncard-tag">won't touch your salary</span></small>
         </div>
         <span class="cval">${fmt(s.amount)}</span></div>`;
@@ -3991,7 +3999,7 @@ function renderChecklist(i, deudas) {
     return `<div class="check-item ${paid ? 'paid' : ''}" data-item="${s.name}" data-mk="${mk}" data-service-id="${s.id}" data-val="${Number(s.amount)||0}" data-method="${esc(s.method || '')}">
       <div class="box">${paid ? '✓' : ''}</div>
       <div class="cmid">
-        <span class="cname">${esc(s.name)} <button class="svc-edit" data-id="${s.id}" title="Edit">✎</button></span>
+        <span class="cname">${esc(s.name)} <button class="svc-edit" data-id="${s.id}" title="Edit">${hunterInternalIcon('pencil')}</button></span>
         <small>${status}</small>
       </div>
       <span class="cval">${fmt(s.amount)}</span></div>`;
@@ -4452,7 +4460,7 @@ function renderMyCards() {
             <h3><span aria-hidden="true">💳</span> ${esc(t.label)}</h3></div>
           <div class="hunter-card-actions">
             <span class="hunter-card-risk">${riskLabel}</span>
-            <button class="card-cupo-edit" data-key="${esc(t.key)}" data-cupo="${cupo}" title="Set / raise the limit" aria-label="Edit ${esc(t.label)} limit">✎</button>
+            <button class="card-cupo-edit" data-key="${esc(t.key)}" data-cupo="${cupo}" title="Set / raise the limit" aria-label="Edit ${esc(t.label)} limit">${hunterInternalIcon('pencil')}</button>
             <button class="card-remove-btn" data-key="${esc(t.key)}" data-label="${esc(t.label)}" data-creditor="${esc(t.creditor)}" data-boss="${esc(t.boss)}" data-saldo="${saldo}" title="Remove card" aria-label="Remove ${esc(t.label)}">×</button>
           </div>
         </header>
@@ -4549,7 +4557,7 @@ function renderBoss(animate) {
       // el control individual por línea en Full debt breakdown.
       const botones = esTarjeta
         ? (redeferCreditor
-          ? ` <button class="redefer-btn mini" data-type="card_all" data-name="${esc(redeferCreditor)}" title="Reschedule all outstanding installments">🔄</button>`
+          ? ` <button class="redefer-btn mini" data-type="card_all" data-name="${esc(redeferCreditor)}" title="Reschedule all outstanding installments">${hunterInternalIcon('refresh-cw')}</button>`
           : '')
         : ` <button class="ed-core" data-id="${d.id}" title="Edit / adjust amount">✎</button>` +
           ` <button class="del-x" data-type="debt" data-id="${d.id}" title="Borrar deuda">✕</button>`;
@@ -5039,7 +5047,7 @@ function renderDesglose() {
       vivos.map(it => {
         const filaPagada = !it.adjustment && pagadoEsteMes && it.cuota > 0;   // cuota del mes ya pagada (visual)
         return `<tr class="${filaPagada ? 'row-paid' : ''}${it.adjustment ? ' finance-reconcile-row' : ''}"><td>${it.label}${it.redefer
-            ? ` <button class="redefer-btn mini" data-type="${it.redefer.type}" data-id="${it.redefer.id}" data-cuotas="${it.redefer.cuotas}" title="Reschedule">🔄</button>`
+            ? ` <button class="redefer-btn mini" data-type="${it.redefer.type}" data-id="${it.redefer.id}" data-cuotas="${it.redefer.cuotas}" title="Reschedule">${hunterInternalIcon('refresh-cw')}</button>`
               + ` <button class="cuota-btn" data-act="abonar" data-rtype="${it.redefer.type}" data-id="${it.redefer.id}" title="Pay installments in advance">💵</button>`
               + ` <button class="del-x" data-type="${it.redefer.type === 'extra_debt' ? 'debt_extra' : it.redefer.type}" data-id="${it.redefer.id}" title="Remove this line">✕</button>`
             : (it.fijoPay
@@ -5263,8 +5271,8 @@ function renderHabitos() {
     <button class="habit-month-nav-btn" data-habit-month-move="-1" aria-label="Previous month">‹</button>
     <button class="habit-month-current" data-habit-current-month ${isCurrent ? 'disabled' : ''}>${isCurrent ? 'Current month' : 'Return to current'}</button>
     <button class="habit-month-nav-btn" data-habit-month-move="1" aria-label="Next month" ${isCurrent ? 'disabled' : ''}>›</button>
-    ${closed ? `<span class="habit-month-state closed">✓ Closed at ${pct(Number(closed.pct || 0))}</span>` : (ym < currentYm ? '<span class="habit-month-state pending">Pending close</span>' : '')}
-    ${unclosed && unclosed !== ym ? `<button class="habit-unclosed-jump" data-habit-jump-month="${unclosed}">⚠ Close ${esc(habitMonthLabel(unclosed))}</button>` : ''}`;
+    ${closed ? `<span class="habit-month-state closed">${hunterInternalIcon('circle-check')} Closed at ${pct(Number(closed.pct || 0))}</span>` : (ym < currentYm ? `<span class="habit-month-state pending">${hunterInternalIcon('triangle-alert')} Pending close</span>` : '')}
+    ${unclosed && unclosed !== ym ? `<button class="habit-unclosed-jump" data-habit-jump-month="${unclosed}">${hunterInternalIcon('triangle-alert')} Close ${esc(habitMonthLabel(unclosed))}</button>` : ''}`;
 
   const marks = new Set(S.marks || []);
   let html = '<tr><th></th>';
@@ -5274,8 +5282,8 @@ function renderHabitos() {
     const racha = displayedHabitRun(h, marks);
     const debt = recoveryDebtCount(h.id);
     const title = debt ? `${racha} current streak · ${debt} pending mission${debt===1?'':'s'}` : `${racha} current streak`;
-    const fuego = racha > 0 ? ` <span class="streak" title="${title}">🔥${racha}</span>` : '';
-    html += `<tr><td class="hname">${h.name}${fuego} <button class="del-x" data-type="habit" data-id="${h.id}">✕</button></td>`;
+    const fuego = racha > 0 ? ` <span class="streak" title="${title}">${hunterInternalIcon('flame')}${racha}</span>` : '';
+    html += `<tr><td class="hname">${h.name}${fuego} <button class="del-x" data-type="habit" data-id="${h.id}">${hunterInternalIcon('x')}</button></td>`;
     for (let d = 1; d <= daysInMonth; d++) {
       const day = `${ym}-${String(d).padStart(2, '0')}`;
       const on = marks.has(`${h.id}|${day}`);
@@ -6551,6 +6559,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V217 Hunter Visual Identity Full Transformation: iconos internos SVG locales monocromáticos en los componentes seleccionados de Home, Debt Boss, Habits, Goals, Life, Gym, Wishlist, Anime, Books y Achievements. Solo presentación: conservar claves, textos persistidos, checks, rachas, estados Anime, medallas, Haki, mascota y emojis personales de Wishlist. Mantener icono activo del menú dorado y compatibilidad móvil.
 V216 Hunter Visual Identity: menú principal con diez SVG locales estilo Lucide, blancos y dorados en sección activa: layout-dashboard, swords, flame, target, calendar-days, dumbbell, sparkles, circle-play, book-open y trophy. Conserva etiquetas, data-tab, navegación, scroll táctil móvil y módulos existentes. No modifica rachas ni datos.
 V215 Language Hunter Layout Polish: el modal diario de English compacta su ancho, jerarquía tipográfica y espaciado para escritorio y móvil. Recommended resources se renderiza como tarjeta compacta y responsive, con recursos en grilla limpia y etiquetas de habilidades formateadas como “Listening · Reading” en lugar de texto pegado. No cambia la lógica de rachas, checks, especialidades semanales, aventuras, AI Training Arena ni Hunter Trials.\nV214 Weekly Specialization & Hunter Trials: Life y el modal usan la especialidad real por fecha (Speaking, Listening, Reading, Writing, Conversation, Immersion, Review). Nuevas misiones abren directamente con modo Hunter y contenido libre; los planes V212/V213 guardados y los checks legacy conservan sus pasos. Elegir otra aventura es opcional antes de checks. Efekta es material opcional. Mini Trial cada 7 días y Hunter Trial cada 30 días desde evaluación pertinente; solo evidencia externa completa promueve CEFR según V211. Mascota avisa y permite aplazar avisos 3 días; resumen semanal y recomendaciones por evidencia, exportación de evaluaciones a NotebookLM sin alterar lotes activos. Rachas, REST, Recovery y datos históricos intactos.
 V213 AI Training Arena: ocho modos de IA, preferencias y contexto de lección activa o aventura, prompt editable y reportes legacy compatibles con ARENA FEEDBACK. Natural English conserva frases y permite significado, contexto, registro y cinco estados autodeclarados; Errors y Phrases ya no descartan registros por límite de 200. No se alteran checks, rachas, REST, Recovery, CEFR ni finanzas.
@@ -6672,7 +6681,7 @@ function renderHunterProfile() {
     <section class="hunter-profile-mission"><span>CURRENT EXPEDITION</span><h2>${esc(activeGoal?.name||activeCareer?.name||'Choose an active career')}</h2><p>${esc(activeGoal?.next_step||(S.career_courses||[]).find(x=>String(x.career_id)===String(activeCareer?.id))?.title||'Set the next field action in Goals or Life.')}</p><div class="mini-bar green"><i style="width:${activeGoal?.pct||progresoCareer(activeCareer||{})||0}%"></i></div><small>${activeGoal?.pct||progresoCareer(activeCareer||{})||0}% expedition progress</small></section>
   </div>
   <section class="hunter-profile-stats"><div><b>${rank.xp}</b><span>Expedition XP</span></div><div><b>${finished}</b><span>Finished courses</span></div><div><b>${skills.length}</b><span>Professional skills</span></div><div><b>${credentialState().items.length}</b><span>Credentials</span></div><div><b>${defeated}</b><span>Debts defeated</span></div><div><b>${books}</b><span>Books finished</span></div></section>
-  <section class="hunter-profile-section credentials-summary"><div class="row-between"><div><span class="profile-kicker">VERIFIED TRAINING</span><h2>🏅 Credentials</h2></div><button class="btn-ghost" data-open-credentials>Open credentials</button></div><p>Keep public verification links, credential IDs and the skills earned from courses or official exams.</p></section>
+  <section class="hunter-profile-section credentials-summary"><div class="row-between"><div><span class="profile-kicker">VERIFIED TRAINING</span><h2>${hunterInternalIcon('award')} Credentials</h2></div><button class="btn-ghost" data-open-credentials>Open credentials</button></div><p>Keep public verification links, credential IDs and the skills earned from courses or official exams.</p></section>
   <section class="hunter-profile-section"><div class="row-between"><div><span class="profile-kicker">PROFESSIONAL SKILLS</span><h2>Training evidence</h2></div><small>Backed by finished courses${skills.some(x=>x.practiced)?' and Skill Academy practice':''}.</small></div>${skills.length?`<div class="profile-skill-grid">${skills.map(x=>`<article class="profile-skill-card"><div><b>${esc(x.name)}</b><span>${esc(x.level)}</span></div><p>${x.evidence} completed course${x.evidence===1?'':'s'}${x.practiced?' · Skill Academy mastered':''}</p></article>`).join('')}</div>`:'<div class="profile-empty">Finish a course and record its skills to build your professional profile.</div>'}</section>
   ${pending.length?`<section class="hunter-profile-section pending-review"><div><span class="profile-kicker">SKILLS PENDING REVIEW</span><h2>${pending.length} finished course${pending.length===1?' has':'s have'} no registered skills</h2></div><div class="profile-review-list">${pending.map(c=>`<button data-course-skills="${c.id}"><span>✓ ${esc(c.title)}</span><small>${esc(c.career||'Career')}</small><b>Review skills →</b></button>`).join('')}</div></section>`:''}
   <section class="hunter-profile-section pirate-position-panel"><div class="pirate-position-summary"><div class="pirate-position-art">${pirateBadgeSVG(pirate.current.key)}</div><div><span class="profile-kicker">PIRATE POSITION</span><h2>${esc(pirate.current.name)}</h2><p>${esc(pirate.current.subtitle)} · ${esc(hakiLevelFor(pirate.metrics.conqueredMonths).name)}</p></div></div><div class="pirate-position-next"><div><span>${pirate.next?'NEXT POSITION':'FINAL POSITION'}</span><b>${pirate.next?esc(pirate.next.name):'The throne is yours'}</b></div><div class="mini-bar green"><i style="width:${pirate.progress}%"></i></div><button class="btn-ghost" data-open-pirate-route>View route</button></div></section>
@@ -6909,7 +6918,7 @@ function renderAchievements() {
     return `<article class="hunter-achievement rarity-${item.rarity.toLowerCase()} ${item.got?'unlocked':'locked'} ${hidden?'secret':''}" data-achievement-id="${item.id}">
       <div class="hunter-achievement-aura" aria-hidden="true"></div>
       <header><span>${item.category}</span><b>${(HUNTER_ARCHIVE_RARITIES[item.rarity] || HUNTER_ARCHIVE_RARITIES.Common).label}</b></header>
-      <div class="hunter-achievement-medal"><i>${item.got ? item.icon : hidden ? '?' : '◇'}</i><em>${item.got ? 'UNLOCKED' : hidden ? 'SECRET' : `${pct}%`}</em></div>
+      <div class="hunter-achievement-medal"><i>${item.got ? hunterInternalIcon(HUNTER_MEDAL_ICONS[item.id]) : hidden ? '?' : '◇'}</i><em>${item.got ? 'UNLOCKED' : hidden ? 'SECRET' : `${pct}%`}</em></div>
       <div class="hunter-achievement-copy"><h3>${hidden ? 'Hidden Achievement' : esc(item.name)}</h3><p>${hidden ? 'Meet a special condition to reveal this record.' : esc(item.desc)}</p></div>
       <div class="hunter-achievement-progress"><div><span>${item.got ? 'ARCHIVED' : 'PROGRESS'}</span><strong>${item.got ? 'COMPLETED' : value}</strong></div><div class="hunter-achievement-meter"><i style="width:${pct}%"></i></div></div>
       ${item.got ? `<div class="hunter-achievement-stamp">HUNTER ARCHIVE · ${esc(unlockedLabel)}</div>` : ''}
@@ -7382,7 +7391,7 @@ async function openPendingMissions(){
   }).join(''):'<div class="recovery-empty">✓ No pending missions.</div>';
   const recoveredHtml=recovered.length?recovered.map(x=>`<div class="recovery-history-row"><span class="recovery-status-icon">✓</span><div class="recovery-history-copy"><b>${esc(x.title)}</b><small>${esc(recoveryDayLabel(x.original_day))} → recovered ${esc(fmtFecha(x.recovered_day))} · ${recoveryDelay(x.original_day,x.recovered_day)} days later</small></div><button class="recovery-redo-btn" data-recovery-reopen="${x.id}" title="Return this mission to Pending" aria-label="Redo ${esc(x.title)} correctly">↺ <span>Redo</span></button></div>`).join(''):'<div class="recovery-empty">No recovered missions yet.</div>';
   const helpText='A required day without a check breaks that Habit streak. Recover today only adds the original activity to Life. Complete its normal modal flow and check it there to restore the original date. REST days stay neutral and are not listed here.';
-  await modal({icon:'📜',title:`Pending Missions · ${pending.length}`,text:`<div class="recovery-modal-tools"><details class="recovery-help"><summary title="How Pending Missions work" aria-label="How Pending Missions work">?</summary><div>${helpText}</div></details><button class="recovery-retry-btn" data-recovery-retry title="Retry pending mission sync" aria-label="Retry pending mission sync">↻ <span>Retry</span></button></div><details open class="recovery-section"><summary>⚠ Pending · ${pending.length}</summary>${pendingHtml}</details><details class="recovery-section"><summary>✓ Recovered · ${recovered.length}</summary>${recoveredHtml}</details>`,okText:'Close'});
+  await modal({icon:hunterInternalIcon('scroll-text'),title:`Pending Missions · ${pending.length}`,text:`<div class="recovery-modal-tools"><details class="recovery-help"><summary title="How Pending Missions work" aria-label="How Pending Missions work">?</summary><div>${helpText}</div></details><button class="recovery-retry-btn" data-recovery-retry title="Retry pending mission sync" aria-label="Retry pending mission sync">↻ <span>Retry</span></button></div><details open class="recovery-section"><summary>⚠ Pending · ${pending.length}</summary>${pendingHtml}</details><details class="recovery-section"><summary>✓ Recovered · ${recovered.length}</summary>${recoveredHtml}</details>`,okText:'Close'});
 }
 
 function renderLife() {
@@ -7456,7 +7465,7 @@ function renderAppointments() {
   if (!items.length) { box.innerHTML = ''; return; }
   const [hy, hm, hd] = hoy.split('-').map(Number);
   const hoyUTC = Date.UTC(hy, hm - 1, hd);
-  box.innerHTML = '<div class="appt-title">📅 Scheduled</div>' + items.map(a => {
+  box.innerHTML = '<div class="appt-title">'+hunterInternalIcon('calendar-plus')+' Scheduled</div>' + items.map(a => {
     const [yy, mm, dd] = a.day.split('-').map(Number);
     const diff = Math.round((Date.UTC(yy, mm - 1, dd) - hoyUTC) / 86400000);
     const when = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : `in ${diff} days`;
@@ -7791,12 +7800,12 @@ function renderCareer() {
       <header class="career-head"><div><span class="career-kicker">HUNTER TRAINING ROUTE</span><b>${c.icon || '🎯'} ${esc(c.name)}</b></div><span class="career-prog">${prog}% to goal</span></header>
       <div class="peldano-row">${dots}</div>
       <div class="mini-bar green career-overall-bar"><i style="width:${prog}%"></i></div>
-      ${esIngles ? `<section class="career-stage-head english-career-stage"><div><span>IMMERSION PATH</span><h3>${esc(englishMasteryState().rank>=4?'C1 · Maintain and explore':englishMasteryState().level+' → '+englishMasteryState().target)}</h3><p>Mastery follows recorded assessment evidence. Practice days remain a separate lifetime discipline record.</p></div><a class="btn-ghost english-panel-link" href="#englishPanel">Open English mastery</a></section><div class="eng-auto">🔥 <b>${diasIng} days</b> of English practice logged · <b>${prog}%</b> toward C1.</div>` : `<section class="career-stage-head"><div><span>STEP ${step + 1}</span><h3>${PELDANOS[step]}</h3><p>${STEP_DESC[step] || ''}</p></div><button class="advance-career-stage ${completedPath ? 'done' : ''}" data-advance-stage="${c.id}" ${completedPath ? 'disabled' : ''}>${completedPath ? '✓ Path conquered' : nextLabel}</button></section><section class="career-active-courses"><div class="career-section-title"><div><span>ACTIVE COURSES</span><b>${PELDANOS[step]} training · ${careerActiveCourses.length}/5</b></div><div class="career-route-actions"><button class="planned-courses-btn" data-planned-courses="${c.id}" title="Courses waiting in the route"><span class="planned-courses-icon" aria-hidden="true">▤</span><span>Planned</span>${plannedForCareer(c.id).length?`<b class="planned-courses-count">${plannedForCareer(c.id).length}</b>`:''}</button><button class="route-tutor-btn" data-route-tutor="${c.id}" title="Career Route Tutor">🧭 Tutor</button><button class="add-active-course" data-add-active-course="${c.id}" ${careerActiveCourses.length>=5?'disabled title="Maximum 5 active courses"':''}>＋ Add course</button></div></div>${activeHtml}</section>`}
+      ${esIngles ? `<section class="career-stage-head english-career-stage"><div><span>IMMERSION PATH</span><h3>${esc(englishMasteryState().rank>=4?'C1 · Maintain and explore':englishMasteryState().level+' → '+englishMasteryState().target)}</h3><p>Mastery follows recorded assessment evidence. Practice days remain a separate lifetime discipline record.</p></div><a class="btn-ghost english-panel-link" href="#englishPanel">Open English mastery</a></section><div class="eng-auto">${hunterInternalIcon('flame')} <b>${diasIng} days</b> of English practice logged · <b>${prog}%</b> toward C1.</div>` : `<section class="career-stage-head"><div><span>STEP ${step + 1}</span><h3>${PELDANOS[step]}</h3><p>${STEP_DESC[step] || ''}</p></div><button class="advance-career-stage ${completedPath ? 'done' : ''}" data-advance-stage="${c.id}" ${completedPath ? 'disabled' : ''}>${completedPath ? '✓ Path conquered' : nextLabel}</button></section><section class="career-active-courses"><div class="career-section-title"><div><span>ACTIVE COURSES</span><b>${PELDANOS[step]} training · ${careerActiveCourses.length}/5</b></div><div class="career-route-actions"><button class="planned-courses-btn" data-planned-courses="${c.id}" title="Courses waiting in the route"><span class="planned-courses-icon" aria-hidden="true">▤</span><span>Planned</span>${plannedForCareer(c.id).length?`<b class="planned-courses-count">${plannedForCareer(c.id).length}</b>`:''}</button><button class="route-tutor-btn" data-route-tutor="${c.id}" title="Career Route Tutor">${hunterInternalIcon('compass')} Tutor</button><button class="add-active-course" data-add-active-course="${c.id}" ${careerActiveCourses.length>=5?'disabled title="Maximum 5 active courses"':''}>${hunterInternalIcon('graduation-cap')} Add course</button></div></div>${activeHtml}</section>`}
       <footer class="career-foot">${c.active ? `<button class="active-badge remove-focus" data-career="${c.id}" title="Remove from Life daily focus">★ Active focus · Remove</button>` : `<button class="set-active" data-career="${c.id}">Set as focus</button>`}<button class="del-x" data-type="career" data-id="${c.id}" title="Delete career">✕</button></footer>
       ${esIngles ? '' : `<section class="career-courses"><b class="mini-title">Finished courses</b>${finishedHtml}</section>`}
     </article>`;
   };
-  wrap.innerHTML = careers.map(card).join('') + `<button class="btn-gold add-career-btn" id="addCareerBtn">+ Add a career to learn</button>`;
+  wrap.innerHTML = careers.map(card).join('') + `<button class="btn-gold add-career-btn" id="addCareerBtn">${hunterInternalIcon('rocket')} Add a career to learn</button>`;
 }
 function actividadesDelDia(wd, shiftKey, iso='') {
   const isWeekend = wd === 5 || wd === 6;
@@ -8110,7 +8119,7 @@ function renderRoutineDay() {
   lista.sort((a, b) => horaOrden(a.t) - horaOrden(b.t));
   const done = new Set(S.rdone || []);
   let html = '';
-  if (rest && msg) html += `<div class="rest-day"><div class="big">🌿</div><p>${msg}</p></div>`;
+  if (rest && msg) html += `<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p>${msg}</p></div>`;
   html += lista.map(a => {
     const isDone = done.has(`${iso}|${a.key}`);
     // botón borrar: las extra se borran de la BD; las principales se ocultan para ese día
@@ -8121,7 +8130,7 @@ function renderRoutineDay() {
         : `<button class="hide-main" data-wd="${wd}" data-day="${iso}" data-key="${a.key}" title="Remove / replace">✕</button>`;
     return `<div class="routine-block ${a.work ? 'work' : ''} ${a.optional ? 'optional-activity' : ''} ${a.recoveryId ? 'recovery-mission' : ''} ${isDone ? 'done' : ''}">
       <span class="rb-time">${a.t}</span>
-      <div class="rb-body"><div class="rb-title">${a.title}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">⏰</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">✎</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
+      <div class="rb-body"><div class="rb-title">${hunterActivityTitle(a.title)}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">⏰</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
       <button class="rb-check ${isDone ? 'on' : ''}" data-day="${iso}" data-act="${a.recoveryId ? a.sourceAct : a.key}" ${a.recoveryId ? `data-recovery-complete="${a.recoveryId}" data-recovery-original="${a.recoveryOriginal}"` : ''}>${isDone ? '✓' : ''}</button>
     </div>`;
   }).join('');
@@ -8274,7 +8283,7 @@ document.addEventListener('click', async (e) => {
   }
 
   if (e.target.id === 'addCareerBtn') {
-    const r = await modal({ icon: '🚀', title: 'Add a career',
+    const r = await modal({ icon:hunterInternalIcon('rocket'), title: 'Add a career',
       text: 'What do you want to learn? (e.g. Web Development)',
       fields: [
         { type: 'text', placeholder: 'Career name' },
@@ -8317,7 +8326,7 @@ document.addEventListener('click', async (e) => {
     if (!career) return;
     const activeCount=(S.career_courses||[]).filter(x=>String(x.career_id)===String(career.id)).length;
     if(activeCount>=5){toast('This route already has 5 active courses','warn');return;}
-    const r = await modal({ icon:'🎓', title:`Add ${PELDANOS[career.step || 0]} course`, text:`Every course has equal value as training evidence. The career stage changes only when you explicitly conquer it.`, fields:[{type:'text',label:'Course name',placeholder:'e.g. Azure Data Fundamentals'},{type:'select',label:'Platform',options:['Coursera','Udemy','Microsoft Learn','LinkedIn Learning','edX','YouTube','Platzi','Other'].map(v=>({v,t:v}))},{type:'select',label:'Training stage',options:PELDANOS.map((name,i)=>({v:String(i),t:`Step ${i+1}: ${name}`})),value:String(career.step||0)},{type:'number',label:'Initial progress %',value:0,min:0,max:100}], okText:'Add course'});
+    const r = await modal({ icon:hunterInternalIcon('graduation-cap'), title:`Add ${PELDANOS[career.step || 0]} course`, text:`Every course has equal value as training evidence. The career stage changes only when you explicitly conquer it.`, fields:[{type:'text',label:'Course name',placeholder:'e.g. Azure Data Fundamentals'},{type:'select',label:'Platform',options:['Coursera','Udemy','Microsoft Learn','LinkedIn Learning','edX','YouTube','Platzi','Other'].map(v=>({v,t:v}))},{type:'select',label:'Training stage',options:PELDANOS.map((name,i)=>({v:String(i),t:`Step ${i+1}: ${name}`})),value:String(career.step||0)},{type:'number',label:'Initial progress %',value:0,min:0,max:100}], okText:'Add course'});
     if (!r || !String(r[0]||'').trim()) return;
     await api('/api/career/course/new',{body:{career_id:career.id,step:+r[2]||0,title:String(r[0]).trim(),platform:r[1]||'Other',pct:+r[3]||0}});
     toast('🎓 Course added to this stage'); load(); return;
@@ -9084,7 +9093,7 @@ function openWishlistPillarsModal() {
   const backdrop = document.createElement('div');
   backdrop.id = 'wish-feature-modal';
   backdrop.className = 'wish-feature-backdrop';
-  backdrop.innerHTML = `<section class="wish-feature-modal wish-pillars-modal" role="dialog" aria-modal="true" aria-labelledby="wish-pillars-title"><header class="wish-feature-head"><div><small class="wish-feature-kicker">HUNTER FRAMEWORK · LIFE PILLARS</small><h3 id="wish-pillars-title">The 10 pillars of life</h3><p>Use these areas as a compass for a balanced life. They are principles, not habits or points.</p></div><button type="button" class="wish-feature-close" data-wish-feature-close aria-label="Close">✕</button></header><div class="wish-feature-body"><div class="wish-pillars-grid">${WISHLIST_PILLARS.map(([emoji,name,description],index) => `<article class="wish-pillar-card"><span class="wish-pillar-number">${String(index+1).padStart(2,'0')}</span><div><div class="wish-pillar-emoji">${emoji}</div><h4>${esc(name)}</h4><p>${esc(description)}</p></div></article>`).join('')}</div></div></section>`;
+  backdrop.innerHTML = `<section class="wish-feature-modal wish-pillars-modal" role="dialog" aria-modal="true" aria-labelledby="wish-pillars-title"><header class="wish-feature-head"><div><small class="wish-feature-kicker">HUNTER FRAMEWORK · LIFE PILLARS</small><h3 id="wish-pillars-title">The 10 pillars of life</h3><p>Use these areas as a compass for a balanced life. They are principles, not habits or points.</p></div><button type="button" class="wish-feature-close" data-wish-feature-close aria-label="Close">✕</button></header><div class="wish-feature-body"><div class="wish-pillars-grid">${WISHLIST_PILLARS.map(([emoji,name,description],index) => `<article class="wish-pillar-card"><span class="wish-pillar-number">${String(index+1).padStart(2,'0')}</span><div><div class="wish-pillar-emoji">${hunterInternalIcon(HUNTER_PILLAR_ICONS[name])||esc(emoji)}</div><h4>${esc(name)}</h4><p>${esc(description)}</p></div></article>`).join('')}</div></div></section>`;
   document.body.appendChild(backdrop);
   backdrop.addEventListener('click', event => { if (event.target === backdrop || event.target.closest('[data-wish-feature-close]')) closeWishlistFeatureModal(); });
   backdrop._wishEscapeHandler = event => { if (event.key === 'Escape') closeWishlistFeatureModal(); };
@@ -9375,7 +9384,7 @@ function animeCard(a, { current = false, rank = null } = {}) {
   return `<article class="anime-card ${current ? 'anime-card-current' : ''}" data-anime-card="${a.id}">
     <button type="button" class="anime-cover-button" data-anime-open="${a.id}" aria-label="Open ${esc(a.name)}">${animeCoverHtml(a)}${rankTag}</button>
     <div class="anime-card-body">
-      <div class="anime-card-top"><span class="anime-status">${esc(animeStatusLabel(a.estado))}</span>${a.score != null ? `<b class="anime-score">★ ${esc(a.score)}</b>` : ''}</div>
+      <div class="anime-card-top"><span class="anime-status">${hunterInternalIcon(({"Viéndolo 👀":"eye","En emisión 📡":"radio","Finalizado ✅":"circle-check"})[a.estado])} ${esc(animeStatusLabel(a.estado))}</span>${a.score != null ? `<b class="anime-score">★ ${esc(a.score)}</b>` : ''}</div>
       <h3>${esc(a.name)}</h3>
       <div class="anime-progress-line"><span>${p.total ? `${p.watched} / ${p.total}` : 'No episode total'}</span><b>${p.total ? p.pct + '%' : '—'}</b></div>
       <div class="mini-bar anime-mini-bar"><i style="width:${p.pct}%"></i></div>
@@ -9459,7 +9468,7 @@ function openAnimeDetails(id) {
     </div>`;
   }).join('');
   back.innerHTML = `<div class="modal-card anime-detail-card">
-    <div class="anime-detail-hero">${animeCoverHtml(a, 'anime-detail-cover')}<div><span>ANIME FILE</span><div class="anime-title-line"><h3>${esc(a.name)}</h3><button type="button" class="anime-title-edit" data-anime-rename="${a.id}" aria-label="Edit anime title" title="Edit title">✎</button></div><small>${esc(animeStatusLabel(a.estado))}</small></div><button type="button" class="anime-detail-close" aria-label="Close">✕</button></div>
+    <div class="anime-detail-hero">${animeCoverHtml(a, 'anime-detail-cover')}<div><span>ANIME FILE</span><div class="anime-title-line"><h3>${esc(a.name)}</h3><button type="button" class="anime-title-edit" data-anime-rename="${a.id}" aria-label="Edit anime title" title="Edit title">✎</button></div><small>${hunterInternalIcon(({"Viéndolo 👀":"eye","En emisión 📡":"radio","Finalizado ✅":"circle-check"})[a.estado])} ${esc(animeStatusLabel(a.estado))}</small></div><button type="button" class="anime-detail-close" aria-label="Close">✕</button></div>
     <div class="anime-detail-controls">
       <label>Status<select data-anime-field="estado" data-anime-id="${a.id}">${ANIME_STATES.map(([v,t])=>`<option value="${v}" ${(a.estado||'')===v?'selected':''}>${t}</option>`).join('')}</select></label>
       <label>Score<input type="number" min="0" max="100" step="0.1" data-anime-field="score" data-anime-id="${a.id}" value="${a.score ?? ''}" placeholder="0–100"></label>
@@ -9467,7 +9476,7 @@ function openAnimeDetails(id) {
     <div class="anime-parts">${rows}</div>
     <div class="anime-detail-actions">
       <button type="button" class="btn-ghost" data-anime-cover-search="${a.id}">Change cover</button>
-      <button type="button" class="btn-ghost" data-anime-add-season="${a.id}">＋ Season</button>
+      <button type="button" class="btn-ghost" data-anime-add-season="${a.id}">${hunterInternalIcon('plus-circle')} Season</button>
       <button type="button" class="del-x" data-type="anime" data-id="${a.id}">Delete</button>
     </div>
   </div>`;
@@ -9506,7 +9515,7 @@ function pickAnimeCover(query, { allowNoCover = true } = {}) {
       back.querySelector('.anime-cover-retry').onclick=()=>{ close({retry:true}); };
       back.querySelector('.anime-cover-upload').onclick=()=>close({upload:true});
       back.querySelector('.anime-cover-manual').onclick=async()=>{
-        const r=await modal({icon:'🖼',title:'Manual cover',text:'Paste the direct HTTPS address of the image itself (it usually ends in .jpg, .png or .webp). A Google results-page link will not work.',fields:[{label:'Cover URL',placeholder:'https://...'}],okText:'Use cover'});
+        const r=await modal({icon:hunterInternalIcon('image-plus'),title:'Manual cover',text:'Paste the direct HTTPS address of the image itself (it usually ends in .jpg, .png or .webp). A Google results-page link will not work.',fields:[{label:'Cover URL',placeholder:'https://...'}],okText:'Use cover'});
         const url=String(r?.[0]||'').trim();
         if(url && /^https:\/\//i.test(url)) close({cover_url:url,external_id:'',source:'Manual URL'});
         else if(url) toast('Use a valid HTTPS image URL.','warn');
@@ -9592,7 +9601,7 @@ document.addEventListener('click', async e => {
   const open=e.target.closest('[data-anime-open]'); if(open){openAnimeDetails(+open.dataset.animeOpen);return;}
   const cover=e.target.closest('[data-anime-cover-search]'); if(cover){const a=(S.animes||[]).find(x=>+x.id===+cover.dataset.animeCoverSearch);if(!a)return;const selected=await chooseAnimeCover(a.name);if(selected?.provider_unavailable){toast('Cover providers are unavailable. Try again later.','warn');return;}let changed=false;if(selected?.upload) changed=await uploadAnimeCover(a);else changed=await applyAnimeCoverChoice(a,selected);if(changed){document.querySelector('.anime-detail-back')?.remove();document.body.classList.remove('modal-open');renderAnime();openAnimeDetails(a.id);}return;}
   const rename=e.target.closest('[data-anime-rename]'); if(rename){const a=(S.animes||[]).find(x=>+x.id===+rename.dataset.animeRename);if(!a)return;const r=await modal({icon:'✎',title:'Edit anime title',text:'This changes only the name. Episodes, seasons and progress remain untouched.',fields:[{label:'Title',value:a.name,placeholder:'Anime title'}],okText:'Save title'});const name=String(r?.[0]||'').trim();if(name&&name!==a.name){await api('/api/anime',{body:{id:a.id,field:'name',value:name}});a.name=name;document.querySelector('.anime-detail-back')?.remove();document.body.classList.remove('modal-open');renderAnime();openAnimeDetails(a.id);}return;}
-  const addSeason=e.target.closest('[data-anime-add-season]'); if(addSeason){const a=(S.animes||[]).find(x=>+x.id===+addSeason.dataset.animeAddSeason);if(!a)return;const next=A_TEMPS.find(f=>numTotal(a[f])===0);if(!next){toast('Seven seasons are already available.','warn');return;}const r=await modal({icon:'✨',title:'Add '+`Season ${+next.slice(1)}`,fields:[{type:'number',label:'Episodes',min:1}],okText:'Add season'});if(r?.[0]){await api('/api/anime',{body:{id:a.id,field:next,value:r[0]}});a[next]=r[0];document.querySelector('.anime-detail-back')?.remove();document.body.classList.remove('modal-open');renderAnime();openAnimeDetails(a.id);}return;}
+  const addSeason=e.target.closest('[data-anime-add-season]'); if(addSeason){const a=(S.animes||[]).find(x=>+x.id===+addSeason.dataset.animeAddSeason);if(!a)return;const next=A_TEMPS.find(f=>numTotal(a[f])===0);if(!next){toast('Seven seasons are already available.','warn');return;}const r=await modal({icon:hunterInternalIcon('plus-circle'),title:'Add '+`Season ${+next.slice(1)}`,fields:[{type:'number',label:'Episodes',min:1}],okText:'Add season'});if(r?.[0]){await api('/api/anime',{body:{id:a.id,field:next,value:r[0]}});a[next]=r[0];document.querySelector('.anime-detail-back')?.remove();document.body.classList.remove('modal-open');renderAnime();openAnimeDetails(a.id);}return;}
 });
 document.addEventListener('change', async e => {
   const t=e.target.closest('[data-anime-field]'); if(!t)return;
@@ -9623,7 +9632,7 @@ function bookProgress(b){const pages=+b.pages||0,current=b.status==='Terminado'?
 function bookCategoryOptions(selected=''){return Object.keys(BOOK_CATEGORIES).map(c=>`<option ${c===selected?'selected':''}>${esc(c)}</option>`).join('');}
 function bookSubOptions(category,selected=''){return (BOOK_CATEGORIES[category]||['General']).map(c=>`<option ${c===selected?'selected':''}>${esc(c)}</option>`).join('');}
 function bookCard(b,compact=false){const p=bookProgress(b),cover=bookCover(b);return `<article class="hunter-book-card ${compact?'compact':''}" data-book-card-id="${b.id}">
-  <div class="hunter-book-cover">${cover?`<img src="${esc(cover)}" alt="${esc(b.title)}" loading="lazy" onerror="this.closest('.hunter-book-cover').classList.add('cover-failed');this.remove()">`:'<span>📚</span>'}</div>
+  <div class="hunter-book-cover">${cover?`<img src="${esc(cover)}" alt="${esc(b.title)}" loading="lazy" onerror="this.closest('.hunter-book-cover').classList.add('cover-failed');this.remove()">`:`<span>${hunterInternalIcon('book')}</span>`}</div>
   <div class="hunter-book-info"><small>${esc(b.category||'General Knowledge')}${b.subcategory?' · '+esc(b.subcategory):''}</small><h3>${esc(b.title)}</h3>${b.author?`<p>${esc(b.author)}</p>`:''}
   <div class="hunter-book-progress"><i style="width:${p}%"></i></div><div class="hunter-book-meta"><span>${esc(BOOK_STATES.find(x=>x[0]===b.status)?.[1]||b.status||'To read')}</span><b>${+b.current||0}${b.pages?' / '+b.pages:''}</b></div>
   <div class="hunter-book-actions">${b.status==='Leyendo'?`<button type="button" class="btn-ghost book-plus-btn" data-book-plus="${b.id}">+10</button>`:''}<button type="button" class="btn-ghost" data-book-open="${b.id}">Open</button></div></div></article>`;}
@@ -9646,11 +9655,11 @@ function showBookHistory(){
  const total=groups.reduce((sum,[,items])=>sum+items.length,0);
  const best=groups.length?groups.reduce((a,b)=>b[1].length>a[1].length?b:a):null;
  const rows=groups.length?groups.map(([year,items])=>`<section class="reading-year-group"><header><b>${year}</b><span>${items.length} book${items.length===1?'':'s'}</span></header><div>${items.map(b=>`<span>${esc(b.title)}</span>`).join('')}</div></section>`).join(''):`<div class="hunter-empty-note">No finished books have a year assigned yet.</div>`;
- modal({icon:'📚',title:'History by year',okText:'Close',text:`<div class="reading-history-modal"><div class="reading-history-stats"><div><b>${total}</b><span>with year</span></div><div><b>${best?best[0]:'—'}</b><span>${best?`best year · ${best[1].length}`:'best year'}</span></div></div>${unassigned?`<div class="reading-year-warning">◆ ${unassigned} finished book${unassigned===1?'':'s'} still need${unassigned===1?'s':''} a year.</div>`:''}<div class="reading-year-list">${rows}</div></div>`});
+ modal({icon:hunterInternalIcon('calendar-range'),title:'History by year',okText:'Close',text:`<div class="reading-history-modal"><div class="reading-history-stats"><div><b>${total}</b><span>with year</span></div><div><b>${best?best[0]:'—'}</b><span>${best?`best year · ${best[1].length}`:'best year'}</span></div></div>${unassigned?`<div class="reading-year-warning">◆ ${unassigned} finished book${unassigned===1?'':'s'} still need${unassigned===1?'s':''} a year.</div>`:''}<div class="reading-year-list">${rows}</div></div>`});
 }
 function showBookChart(){
  const groups=finishedBooksByYear();
- if(!groups.length){modal({icon:'📈',title:'Reading curve',text:'Assign a year to at least one finished book to build the curve.',okText:'Close'});return;}
+ if(!groups.length){modal({icon:hunterInternalIcon('trending-up'),title:'Reading curve',text:'Assign a year to at least one finished book to build the curve.',okText:'Close'});return;}
  const minYear=groups[0][0],maxYear=groups[groups.length-1][0],counts=new Map(groups.map(([year,items])=>[year,items.length])),data=[];
  for(let year=minYear;year<=maxYear;year++)data.push([year,counts.get(year)||0]);
  const W=620,H=280,left=46,right=18,top=24,bottom=42,maxCount=Math.max(1,...data.map(d=>d[1]));
@@ -9661,7 +9670,7 @@ function showBookChart(){
  const dots=data.map((d,i)=>`<g><circle cx="${x(i)}" cy="${y(d[1])}" r="5" class="reading-curve-dot"/><text x="${x(i)}" y="${y(d[1])-10}" text-anchor="middle" font-size="12" fill="currentColor">${d[1]}</text></g>`).join('');
  const grid=Array.from({length:maxCount+1},(_,v)=>{const yy=y(v);return `<line x1="${left}" y1="${yy}" x2="${W-right}" y2="${yy}" stroke="currentColor" opacity=".1"/><text x="${left-10}" y="${yy+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".58">${v}</text>`;}).join('');
  const peak=groups.reduce((a,b)=>b[1].length>a[1].length?b:a);
- modal({icon:'📈',title:'Reading curve',okText:'Close',text:`<div class="reading-curve-modal"><div class="reading-curve-peak">Peak expedition: <b>${peak[0]}</b> · <b>${peak[1].length}</b> book${peak[1].length===1?'':'s'}</div><div class="reading-curve-scroll"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Books read per year"><defs><linearGradient id="readingCurveFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".25"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>${grid}<polygon points="${area}" fill="url(#readingCurveFill)"/><polyline points="${points}" fill="none" class="reading-curve-line"/>${dots}${labels}</svg></div></div>`});
+ modal({icon:hunterInternalIcon('trending-up'),title:'Reading curve',okText:'Close',text:`<div class="reading-curve-modal"><div class="reading-curve-peak">Peak expedition: <b>${peak[0]}</b> · <b>${peak[1].length}</b> book${peak[1].length===1?'':'s'}</div><div class="reading-curve-scroll"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Books read per year"><defs><linearGradient id="readingCurveFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".25"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>${grid}<polygon points="${area}" fill="url(#readingCurveFill)"/><polyline points="${points}" fill="none" class="reading-curve-line"/>${dots}${labels}</svg></div></div>`});
 }
 function renderLibros(){
  const all=S.books||[], reading=all.filter(b=>b.status==='Leyendo');
@@ -9670,7 +9679,7 @@ function renderLibros(){
  const host=$('#bookLibrary'); if(!host)return;
  host.innerHTML=`<section class="hunter-library-hero"><div><span>HUNTER LIBRARY</span><h2>${reading.length?'Current reading':'Your personal archive'}</h2><p>${all.filter(b=>b.status==='Terminado').length} finished · ${reading.length} reading · ${all.filter(b=>b.status==='Por leer').length} pending</p></div><button class="academy-help" data-book-help>?</button></section>
  ${reading.length?`<div class="current-reading-grid">${reading.slice(0,3).map(b=>bookCard(b,true)).join('')}</div>`:''}
- <div class="library-toolbar"><div id="bookFilter" class="anime-filter">${[['all','All'],...BOOK_STATES].map(([v,t])=>`<button data-f="${v}" class="${BOOK_FILTRO===v?'active':''}">${t}</button>`).join('')}</div><select id="bookCategoryFilter"><option value="all">All categories</option>${Object.keys(counts).sort().map(c=>`<option value="${esc(c)}" ${BOOK_CATEGORY===c?'selected':''}>${esc(c)} · ${counts[c]}</option>`).join('')}</select><div class="library-archive-actions"><button class="btn-ghost hunter-icon-action" data-book-history><span>📚</span> History</button><button class="btn-ghost hunter-icon-action" data-book-curve><span>📈</span> Curve</button><button class="btn-ghost" data-book-missing>Find missing covers</button></div></div>
+ <div class="library-toolbar"><div id="bookFilter" class="anime-filter">${[['all','All'],...BOOK_STATES].map(([v,t])=>`<button data-f="${v}" class="${BOOK_FILTRO===v?'active':''}">${t}</button>`).join('')}</div><select id="bookCategoryFilter"><option value="all">All categories</option>${Object.keys(counts).sort().map(c=>`<option value="${esc(c)}" ${BOOK_CATEGORY===c?'selected':''}>${esc(c)} · ${counts[c]}</option>`).join('')}</select><div class="library-archive-actions"><button class="btn-ghost hunter-icon-action" data-book-history><span>${hunterInternalIcon('calendar-range')}</span> History</button><button class="btn-ghost hunter-icon-action" data-book-curve><span>${hunterInternalIcon('trending-up')}</span> Curve</button><button class="btn-ghost" data-book-missing>Find missing covers</button></div></div>
  <div class="hunter-book-grid">${filtered.map(b=>bookCard(b)).join('')||'<div class="academy-empty-route">No books in this view.</div>'}</div>`;
 }
 async function searchBookMatches(query){try{const data=await api('/api/book/search?q='+encodeURIComponent(query),{method:'GET'});if(data?.providers?.length&&!data.providers.some(p=>p.ok))toast('Book providers unavailable. URL and upload still work.','warn');return data?.results||[];}catch(e){toast('Book search unavailable. URL and upload still work.','warn');return [];}}
@@ -9681,11 +9690,11 @@ async function chooseBookCover(query,displayTitle=query){
   choices.push({v:'url',t:'Use external image URL'});
   choices.push({v:'upload',t:'Upload image from device'});
   const safeBookTitle=esc(String(displayTitle||query||'Untitled book').trim());
-  const r=await modal({icon:'📚',title:'Find book cover',text:results.length?`<span class="book-cover-target">For: <b>${safeBookTitle}</b></span><br>Select the correct match or continue without a cover.`:`<span class="book-cover-target">For: <b>${safeBookTitle}</b></span><br>No automatic match found. You can continue, use a URL, or upload an image.`,fields:[{type:'select',label:'Cover source',options:choices}],okText:'Continue'});
+  const r=await modal({icon:hunterInternalIcon('search'),title:'Find book cover',text:results.length?`<span class="book-cover-target">For: <b>${safeBookTitle}</b></span><br>Select the correct match or continue without a cover.`:`<span class="book-cover-target">For: <b>${safeBookTitle}</b></span><br>No automatic match found. You can continue, use a URL, or upload an image.`,fields:[{type:'select',label:'Cover source',options:choices}],okText:'Continue'});
   if(!r)return null;
   if(r[0]==='none')return {skip:true};
   if(r[0]==='url'){
-    const u=await modal({icon:'🔗',title:'External cover URL',text:'Paste a direct HTTPS image URL, not a Google results page.',fields:[{label:'Image URL',placeholder:'https://.../cover.jpg'}],okText:'Use cover'});
+    const u=await modal({icon:hunterInternalIcon('link'),title:'External cover URL',text:'Paste a direct HTTPS image URL, not a Google results page.',fields:[{label:'Image URL',placeholder:'https://.../cover.jpg'}],okText:'Use cover'});
     const url=String(u?.[0]||'').trim();
     return url?{cover_url:url,source:'External URL'}:{skip:true};
   }
@@ -9712,11 +9721,11 @@ async function applyBookChoice(b,choice){
     return false;
   }
 }
-async function openBookDetails(id){const b=(S?.books||[]).find(x=>+x.id===+id);if(!b){toast('Book not found. Reload the library.','error');return;}const cat=b.category||'General Knowledge';const back=document.createElement('div');back.className='modal-back book-detail-back';back.innerHTML=`<div class="modal-card hunter-book-detail"><button class="modal-x">✕</button><div class="book-detail-hero"><div class="hunter-book-cover large">${bookCover(b)?`<img src="${esc(bookCover(b))}" alt="${esc(b.title)}">`:'<span>📚</span>'}</div><div><small>BOOK FILE</small><h2>${esc(b.title)} <button class="inline-edit" data-book-rename="${b.id}">✎</button></h2><p>${esc(b.author||'Author not set')}</p><span>${esc(cat)}${b.subcategory?' · '+esc(b.subcategory):''}</span></div></div>
+async function openBookDetails(id){const b=(S?.books||[]).find(x=>+x.id===+id);if(!b){toast('Book not found. Reload the library.','error');return;}const cat=b.category||'General Knowledge';const back=document.createElement('div');back.className='modal-back book-detail-back';back.innerHTML=`<div class="modal-card hunter-book-detail"><button class="modal-x">✕</button><div class="book-detail-hero"><div class="hunter-book-cover large">${bookCover(b)?`<img src="${esc(bookCover(b))}" alt="${esc(b.title)}">`:`<span>${hunterInternalIcon('book')}</span>`}</div><div><small>BOOK FILE</small><h2>${esc(b.title)} <button class="inline-edit" data-book-rename="${b.id}">✎</button></h2><p>${esc(b.author||'Author not set')}</p><span>${esc(cat)}${b.subcategory?' · '+esc(b.subcategory):''}</span></div></div>
  <div class="book-detail-fields"><label>Status<select data-book-field="status" data-book-id="${b.id}">${BOOK_STATES.map(([v,t])=>`<option value="${v}" ${v===b.status?'selected':''}>${t}</option>`).join('')}</select></label><label>Total pages<input type="number" min="0" value="${b.pages||''}" data-book-field="pages" data-book-id="${b.id}"></label><label>Current page<input type="number" min="0" value="${b.current||''}" data-book-field="current" data-book-id="${b.id}"></label><label>Year finished · optional<input type="number" min="1900" max="${new Date().getFullYear()}" value="${b.read_year||''}" placeholder="YYYY" data-book-field="read_year" data-book-id="${b.id}"></label><label>Category<select data-book-field="category" data-book-id="${b.id}">${bookCategoryOptions(cat)}</select></label><label>Subcategory<select data-book-field="subcategory" data-book-id="${b.id}">${bookSubOptions(cat,b.subcategory)}</select></label></div>
  <div class="book-detail-actions"><button class="btn-ghost book-plus-btn" data-book-plus="${b.id}">+10</button><button class="btn-ghost" data-book-cover="${b.id}">Change cover</button><button class="del-x" data-type="book" data-id="${b.id}">Delete</button></div></div>`;document.body.appendChild(back);document.body.classList.add('modal-open');requestAnimationFrame(()=>back.classList.add('show'));const closeBookDetail=()=>{back.classList.remove('show');setTimeout(()=>{back.remove();if(!document.querySelector('.modal-back.show'))document.body.classList.remove('modal-open');},220);};back.querySelector('.modal-x').onclick=closeBookDetail;}
 async function addBookFlow(){
- const first=await modal({icon:'📚',title:'Add book',fields:[{label:'Title',placeholder:'Book title'},{label:'Author · optional',placeholder:'Author'}],okText:'Find book'});
+ const first=await modal({icon:hunterInternalIcon('book-plus'),title:'Add book',fields:[{label:'Title',placeholder:'Book title'},{label:'Author · optional',placeholder:'Author'}],okText:'Find book'});
  if(!first)return;
  const title=String(first[0]||'').trim(),author=String(first[1]||'').trim();
  if(!title)return;
@@ -10394,7 +10403,7 @@ async function offerNextPlannedCourse(career){
 async function openRouteTutor(career){
   const active=(S.career_courses||[]).filter(x=>String(x.career_id)===String(career.id));
   const review=routeTutorState().reviews[String(career.id)];
-  const choice=await modal({icon:'🧭',title:`${career.name} Route Tutor`,text:`<b>${PELDANOS[Number(career.step||0)]}</b> · ${active.length}/5 active courses${review?`<br><small>Last review: ${esc(review.date)} · ${esc(String(review.decision||'').replace(/_/g,' '))}</small>`:''}<br><br>The tutor researches real current courses, credentials, projects and certification exams. Nothing is added without preview.`,fields:[{type:'select',label:'Action',value:'copy',options:[{v:'copy',t:'Copy tutor prompt'},{v:'import',t:'Import tutor JSON'}]}],okText:'Continue'});
+  const choice=await modal({icon:hunterInternalIcon('compass'),title:`${career.name} Route Tutor`,text:`<b>${PELDANOS[Number(career.step||0)]}</b> · ${active.length}/5 active courses${review?`<br><small>Last review: ${esc(review.date)} · ${esc(String(review.decision||'').replace(/_/g,' '))}</small>`:''}<br><br>The tutor researches real current courses, credentials, projects and certification exams. Nothing is added without preview.`,fields:[{type:'select',label:'Action',value:'copy',options:[{v:'copy',t:'Copy tutor prompt'},{v:'import',t:'Import tutor JSON'}]}],okText:'Continue'});
   if(!choice)return;
   if(choice[0]==='copy'){
     const text=routeTutorPrompt(career);try{await navigator.clipboard.writeText(text);toast('🧭 Route Tutor prompt copied');}catch(_){prompt('Copy this prompt:',text)}return;
@@ -10418,7 +10427,7 @@ function credentialModalList(){
     const back=document.createElement('div');back.className='modal-back credentials-back';
     const draw=()=>{
       const items=[...st.items].sort((a,b)=>String(b.issued||'').localeCompare(String(a.issued||'')));
-      back.innerHTML=`<div class="modal-card credentials-modal"><button class="modal-x" aria-label="Close">✕</button><div class="modal-icon">🏅</div><h3>Credentials</h3><p>Private record with public verification links.</p><div class="credentials-list">${items.length?items.map(x=>`<article class="credential-card"><div><span>${esc(credentialTypeLabel(x.type))}</span><h4>${esc(x.title)}</h4><p>${esc(x.issuer)}${x.platform?` · ${esc(x.platform)}`:''}</p><small>${x.issued?`Issued ${esc(x.issued)}`:'Issue date not recorded'}${x.credential_id?` · ID ${esc(x.credential_id)}`:''}</small></div><div class="credential-actions">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Verify ↗</a>`:''}<button data-edit-credential="${esc(x.id)}">Edit</button><button data-delete-credential="${esc(x.id)}">✕</button></div></article>`).join(''):'<div class="profile-empty">No credentials recorded yet.</div>'}</div><div class="modal-btns"><button class="m-cancel">Close</button><button class="m-ok">＋ Add credential</button></div></div>`;
+      back.innerHTML=`<div class="modal-card credentials-modal"><button class="modal-x" aria-label="Close">✕</button><div class="modal-icon">${hunterInternalIcon('award')}</div><h3>Credentials</h3><p>Private record with public verification links.</p><div class="credentials-list">${items.length?items.map(x=>`<article class="credential-card"><div><span>${esc(credentialTypeLabel(x.type))}</span><h4>${esc(x.title)}</h4><p>${esc(x.issuer)}${x.platform?` · ${esc(x.platform)}`:''}</p><small>${x.issued?`Issued ${esc(x.issued)}`:'Issue date not recorded'}${x.credential_id?` · ID ${esc(x.credential_id)}`:''}</small></div><div class="credential-actions">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Verify ↗</a>`:''}<button data-edit-credential="${esc(x.id)}">Edit</button><button data-delete-credential="${esc(x.id)}">✕</button></div></article>`).join(''):'<div class="profile-empty">No credentials recorded yet.</div>'}</div><div class="modal-btns"><button class="m-cancel">Close</button><button class="m-ok">＋ Add credential</button></div></div>`;
       back.querySelector('.modal-x').onclick=()=>close();back.querySelector('.m-cancel').onclick=()=>close();back.querySelector('.m-ok').onclick=()=>editCredential(null);
       back.querySelectorAll('[data-edit-credential]').forEach(b=>b.onclick=()=>editCredential(st.items.find(x=>String(x.id)===String(b.dataset.editCredential))));
       back.querySelectorAll('[data-delete-credential]').forEach(b=>b.onclick=async()=>{const item=st.items.find(x=>String(x.id)===String(b.dataset.deleteCredential));if(!item)return;const ok=await confirmAction({icon:'✕',title:'Remove credential?',text:`Remove <b>${esc(item.title)}</b> from your private file?`,okText:'Remove',cancelText:'Keep',danger:true});if(!ok)return;st.items=st.items.filter(x=>String(x.id)!==String(item.id));await saveCredentialState(st);draw();});
