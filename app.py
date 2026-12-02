@@ -5,6 +5,10 @@ cópialo para hacer backup, bórralo para empezar de cero).
 Correr:  python app.py   →  http://localhost:5000
 """
 import hashlib
+import base64
+import binascii
+import io
+from PIL import Image, ImageOps
 import json
 import logging
 import os
@@ -23,7 +27,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 222  # V222 Final Visual Refinement
+VERSION = 223  # V223 Custom Banking Studio
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -3015,6 +3019,68 @@ def abono_del(aid):
     return jsonify(ok=True)
 
 
+# V223: visual metadata only. Existing profile storage participates in backups.
+BANK_VISUAL_ACCENTS = {'violet','blue','red','amber','green','cyan','pink','indigo','teal','gold','silver','black'}
+BANK_VISUAL_ASSETS = {'nequi','daviplata','nu','bancolombia','davivienda','codensa','banco-bogota','addi'}
+BANK_VISUAL_BASE_KEYS = {'Tarjeta DV','ADDI','Codensa','Banco de Bogotá','Tarjeta Nicole'}
+BANK_VISUAL_RESERVED_METHODS = {'efectivo','nequi','daviplata','nu','bancolombia','davivienda','tarjeta dv','codensa','banco de bogotá','addi','tarjeta nicole'}
+
+
+def _bank_visual_payload(j):
+    accent = str(j.get('accent') or 'violet').strip().lower()
+    if accent not in BANK_VISUAL_ACCENTS:
+        raise ValueError('Choose a supported card color')
+    logo = j.get('logo', 'default')
+    if not isinstance(logo, str):
+        raise ValueError('Invalid logo')
+    if logo in {'default', 'none'} or logo in BANK_VISUAL_ASSETS:
+        return {'accent': accent, 'logo': logo}
+    # Accept only bounded raster images, decode and re-encode; never persist SVG or arbitrary URLs.
+    match = re.fullmatch(r'data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)', logo)
+    if not match or len(logo) > 180000:
+        raise ValueError('Use a PNG, JPEG or WebP logo (optimized size up to 128 KB)')
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+        if len(raw) > 131072:
+            raise ValueError('Logo exceeds 128 KB')
+        with Image.open(io.BytesIO(raw)) as im:
+            if im.format not in {'PNG','JPEG','WEBP'} or im.width * im.height > 4_000_000 or getattr(im, 'n_frames', 1) != 1:
+                raise ValueError('Use a single raster image up to 4 megapixels')
+            im = ImageOps.exif_transpose(im).convert('RGBA')
+            im.thumbnail((128,128), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            im.save(out, format='WEBP', quality=86, method=4)
+            encoded = out.getvalue()
+            if len(encoded) > 32768:
+                raise ValueError('Optimized logo exceeds 32 KB')
+    except (OSError, ValueError, binascii.Error, Image.DecompressionBombError) as exc:
+        raise ValueError('Invalid or unsupported logo image') from exc
+    return {'accent': accent, 'logo': 'data:image/webp;base64,' + base64.b64encode(encoded).decode('ascii')}
+
+
+def _bank_visual_save(con, key, visual):
+    con.execute('INSERT OR REPLACE INTO study_profile VALUES (?,?)',
+                ('bank_visual_v223_' + key, json.dumps(visual, ensure_ascii=False)))
+
+
+@app.post('/api/card/visual')
+def card_visual():
+    j = request.json or {}
+    key = str(j.get('key') or '')
+    try:
+        visual = _bank_visual_payload(j)
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    con = db()
+    raw = con.execute("SELECT value FROM study_profile WHERE key='custom_credit_cards'").fetchone()
+    cards = json.loads(dict(raw)['value']) if raw else []
+    if key not in BANK_VISUAL_BASE_KEYS and not any(isinstance(c, dict) and c.get('key') == key for c in cards):
+        return jsonify(error='Card not found'), 404
+    with transaction() as tx:
+        _bank_visual_save(tx, key, visual)
+    return jsonify(ok=True)
+
+
 @app.post('/api/card/new')
 def card_new():
     """Crea una tarjeta propia adicional sin alterar las cuatro tarjetas base.
@@ -3026,7 +3092,7 @@ def card_new():
     limit_value = to_int(j.get('limit'))
     initial = to_int(j.get('initial'))
     accent = str(j.get('accent') or 'violet').strip().lower()
-    allowed_accents = {'violet', 'blue', 'red', 'amber', 'green', 'cyan'}
+    allowed_accents = BANK_VISUAL_ACCENTS
 
     if len(name) < 2 or len(name) > 40:
         return jsonify(error='Use a card name between 2 and 40 characters'), 400
@@ -3036,6 +3102,12 @@ def card_new():
         return jsonify(error='Current balance cannot be greater than the card limit'), 400
     if accent not in allowed_accents:
         accent = 'violet'
+    if name.casefold() in BANK_VISUAL_RESERVED_METHODS or re.search(r"[<>&\"'\x00-\x1f]", name):
+        return jsonify(error='Choose a distinct card name without markup characters'), 400
+    try:
+        visual = _bank_visual_payload({**j, 'accent': accent})
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
 
     con = db()
     try:
@@ -3059,6 +3131,7 @@ def card_new():
                     ('custom_credit_cards', json.dumps(cards, ensure_ascii=False)))
         con.execute('INSERT OR REPLACE INTO study_profile VALUES (?,?)',
                     ('cupo_' + name, str(limit_value)))
+        _bank_visual_save(con, name, visual)
         con.commit()
     except Exception:
         con.rollback()
