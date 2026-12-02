@@ -283,7 +283,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + e.target.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 209;
+const FRONT_V = 210;
 const V170_ACTIVITY_EFFECTIVE_DAY = '2026-08-13';
 let MES = 0;   // mes seleccionado en Inicio (0 = julio 2026)
 let ANIME_FILTRO = 'todos';
@@ -1317,6 +1317,15 @@ function hoyLocal() { return localISO(new Date()); }   // debe coincidir con VER
 
 const _inflightMutations = new Map();
 
+// V210: expected API timeout rejections already have a user-facing toast.
+// Keep a diagnostic warning, never retry an unconfirmed financial mutation.
+const apiTimeoutErrors = new WeakSet();
+window.addEventListener('unhandledrejection', event => {
+  if (event.reason && apiTimeoutErrors.has(event.reason)) {
+    event.preventDefault();
+    console.warn('[LifeOS] API timeout; operation not confirmed.', event.reason);
+  }
+});
 async function api(path, opts = null) {
   const cfg = opts || {};
   const method = cfg.method || (opts ? 'POST' : 'GET');
@@ -1345,8 +1354,9 @@ async function api(path, opts = null) {
       } : { signal: controller.signal });
     } catch (err) {
       const timedOut = err && err.name === 'AbortError';
+      if (timedOut) apiTimeoutErrors.add(err);
       if (!cfg.quiet) toast(timedOut
-        ? '⚠ The server took too long and did not confirm the operation. Try again.'
+        ? (isMutation ? '⚠ The server took too long and did not confirm the operation. Refresh and check the result before trying again.' : '⚠ The server took too long. Refresh or try again.')
         : '⚠ Could not connect to the server. Check your connection and try again.', 'err');
       throw err;
     } finally {
@@ -4027,7 +4037,7 @@ document.addEventListener('click', async (e) => {
     // V190: only the CURRENT month's unpaid charge can be toggled off. A charge
     // from a closed month is historical evidence and the backend protects it.
     try {
-      const out = await api('/api/service/card-charge', { body: { service_id: +c.dataset.serviceId, month: c.dataset.mk } });
+      const out = await api('/api/service/card-charge', { body: { service_id: +c.dataset.serviceId, month: c.dataset.mk, action: 'remove' } });
       toast(out.checked === false ? '↩ Card charge removed for this month.' : '💳 Card charge confirmed for this month.');
       await load();
     } catch (err) {
@@ -4041,13 +4051,34 @@ document.addEventListener('click', async (e) => {
     if (svc && payMethod(svc.method).card) {
       // Configuring a credit card does NOT mean the service is already paid.
       // Only this explicit monthly action creates the real purchase.
+      if (c.dataset.busy === '1') return;
+      c.dataset.busy = '1';
       try {
-        await api('/api/service/card-charge', { body: { service_id: serviceId, month: c.dataset.mk } });
-        toast(`💳 ${esc(svc.name)} charged to ${esc(svc.method)} for this month.`);
+        const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+        const year = Number(current.find(p => p.type === 'year').value);
+        const month = Number(current.find(p => p.type === 'month').value);
+        const first = `${year}-${String(month).padStart(2, '0')}`;
+        const next = `${year + (month === 12 ? 1 : 0)}-${String(month === 12 ? 1 : month + 1).padStart(2, '0')}`;
+        if (c.dataset.mk > first) { toast('A recurring service can only be charged when its month arrives.', 'err'); return; }
+        const options = (S.plan.months || []).map((label, i) => ({ v: monthKey(i), t: esc(label) + (monthKey(i) === first ? ' (this month)' : ' (next month)') })).filter(o => o.v === first || o.v === next);
+        if (!options.length) { toast('No valid installment month in the active plan.', 'err'); return; }
+        const r = await modal({ icon: '💳', title: 'Service card payment',
+          text: `<b>${esc(svc.name)}</b> · ${fmt(svc.amount)} · <b>${esc(svc.method)}</b><br>Choose when the first installment is due and how many installments to use.`,
+          fields: [
+            { type: 'select', label: 'First installment', options },
+            { type: 'number', label: 'Installments', min: 1, max: 60, value: '1' }
+          ], okText: 'Confirm card payment' });
+        if (r === null) return;
+        const cuotas = Number(r[1]);
+        if (!Number.isInteger(cuotas) || cuotas < 1 || cuotas > 60 || !options.some(o => o.v === r[0])) {
+          toast('Choose a valid month and 1-60 installments.', 'err'); return;
+        }
+        await api('/api/service/card-charge', { body: { service_id: serviceId, month: c.dataset.mk, action: 'create', start_month: r[0], cuotas } });
+        toast(`💳 ${esc(svc.name)} charged to ${esc(svc.method)} · ${cuotas} installment(s) from ${r[0]}.`);
         await load();
       } catch (err) {
-        toast(err?.message || 'Could not create this month\'s card charge.', 'error');
-      }
+        if (err?.name !== 'AbortError') toast(err?.message || 'Could not create this month\'s card charge.', 'err');
+      } finally { delete c.dataset.busy; }
       return;
     }
   }
@@ -6401,6 +6432,8 @@ FORMA DE TRABAJO:
 - No modifiques nada durante esa revisión inicial.
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
+
+V210 Service Card Installments: al confirmar un servicio con tarjeta de crédito, solicitar primera cuota (mes calendario actual o siguiente dentro del plan) y 1–60 cuotas en un modal; cancelar no escribe datos. El mes del servicio sigue siendo source_month y el historial registra el importe completo, mientras compras.start y compras.cuotas controlan la deuda. Editar el servicio no reinicia las cuotas existentes. Crear y retirar explícitamente evita invertir el check al repetir una solicitud; se mantiene la protección de meses cerrados y pagos asignados. Efectivo y débito conservan su flujo. Los timeouts API conservan aviso y diagnóstico sin reintentar mutaciones automáticamente.
 
 Este prompt tiene prioridad como protocolo de trabajo para Kevin Life OS durante toda la conversación.22. V206 Historical REST guard: explicit REST dates are archived separately from current weekly shifts; Recovery must skip these dates even after a weekday changes from REST to normal. Legacy rest_exempt rows seed the historical archive during sync.
 21. V205 Wishlist Visual Icons + Life Pillars: cada dream puede guardar un emoji Unicode opcional, seleccionado desde un picker local (sin recursos externos), con persistencia en DB y opción de cambiar o quitar. No se asignan iconos automáticamente. LIFE PILLARS abre un modal responsive Hunter en inglés con las 10 áreas y sus descripciones. Los estilos se inyectan desde app.js; no requiere cambiar index.html ni CSS externo. Mantener intactos Wishlist anual, prioridad, valores, progreso, claimed y el comportamiento Skincare.
