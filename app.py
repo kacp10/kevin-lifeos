@@ -23,7 +23,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 210  # V210 service credit-card installments and timeout handling
+VERSION = 211  # V211 English mastery evidence
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -1826,6 +1826,37 @@ def index():
     return render_template('index.html', version=VERSION)
 
 
+ENGLISH_LEVELS = ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')
+ENGLISH_SKILLS = ('Listening', 'Reading', 'Speaking', 'Writing')
+
+
+def _english_mastery(d):
+    pf = {r['key']: r['value'] for r in d.execute("SELECT key,value FROM study_profile WHERE key IN ('english_assessments_v211','english_legacy_level_v211','eng_real_level')")}
+    try:
+        rows = json.loads(pf.get('english_assessments_v211', '[]'))
+    except (ValueError, TypeError):
+        rows = []
+    if not isinstance(rows, list):
+        rows = []
+    legacy = pf.get('english_legacy_level_v211', pf.get('eng_real_level', ''))
+    baseline = min(3, ENGLISH_LEVELS.index(legacy)) if legacy in ENGLISH_LEVELS else 0
+    full = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get('kind') != 'external':
+            continue
+        skills = row.get('skills', {})
+        if isinstance(skills, dict) and all(skills.get(k) in ENGLISH_LEVELS for k in ENGLISH_SKILLS):
+            full.append(min(ENGLISH_LEVELS.index(skills[k]) for k in ENGLISH_SKILLS))
+    demonstrated = max(full) if full else None
+    # Legacy placement is provisional; only a full external result can conquer C1.
+    rank = min(4, demonstrated if demonstrated is not None else baseline)
+    return rank, demonstrated, rows
+
+
+def _english_profile_put(d, key, value):
+    d.execute('INSERT INTO study_profile (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, value))
+
+
 def _sync_metas_carreras(d):
     """Sincroniza el % de cada meta de Goals con el progreso de su carrera.
     Prioriza el enlace explícito (careers.goal_id); si no existe, lo busca por
@@ -1847,17 +1878,9 @@ def _sync_metas_carreras(d):
             career_name = str(c.get('name') or '')
             step = min(max(int(c.get('step') or 0), 0), 4)
 
-            # V120 English fix: English is not a manually conquered multi-course path.
-            # Its saved pct is the partial progress inside the current 30-day immersion block,
-            # so Goals must receive the same gradual percentage shown in Life.
-            if _re.search(r'ingl|english', career_name, _re.IGNORECASE):
-                if step >= 4:
-                    prog = 100
-                else:
-                    partial = min(max(int(c.get('pct') or 0), 0), 100)
-                    # Match JavaScript Math.round(step * 25 + partial * 0.25) exactly
-                    # without Python's banker's rounding at .5 boundaries.
-                    prog = min(step * 25 + ((partial + 2) // 4), 100)
+            is_english = bool(_re.search(r'ingl|english', career_name, _re.IGNORECASE))
+            if is_english:
+                prog = _english_mastery(d)[0] * 25
             else:
                 # Regular V120 careers advance only through explicitly conquered stages.
                 # Course percentages remain independent evidence and never add extra progress.
@@ -1877,7 +1900,11 @@ def _sync_metas_carreras(d):
                     d.execute('UPDATE careers SET goal_id=? WHERE id=?', (best['id'], c['id']))
             if not best:
                 continue
-            if (best.get('pct') or 0) != prog:
+            if is_english:
+                status = 'Lograda 🏆' if prog == 100 else 'En proceso 🔥'
+                if (best.get('pct') or 0) != prog or best.get('status') != status:
+                    d.execute('UPDATE goals SET pct=?, status=? WHERE id=?', (prog, status, best['id']))
+            elif (best.get('pct') or 0) != prog:
                 d.execute('UPDATE goals SET pct=? WHERE id=?', (prog, best['id']))
                 estado = best.get('status')
                 if prog >= 100 and estado != 'Lograda 🏆':
@@ -1894,21 +1921,19 @@ def _sync_metas_carreras(d):
 
 
 def _sync_carrera_ingles(d):
-    """La carrera 'Inglés' sube sola según los días con bloque de inglés completado.
-    ~30 días = 1 peldaño (25%). Blindada: si algo falla, no tumba la app."""
+    """V211: only evidence drives mastery; never write practice or habit history."""
     try:
         eng = d.execute("SELECT * FROM careers WHERE LOWER(name) LIKE '%ingl%' OR LOWER(name) LIKE '%english%'").fetchone()
         if not eng:
             return
         eng = dict(eng)
-        dias = len(set(r['day'] for r in d.execute(
-            "SELECT day FROM routine_done WHERE activity='ingles'").fetchall()))
-        DPP = 30
-        step = min(dias // DPP, 4)
-        pct = round(((dias % DPP) / DPP) * 100) if step < 4 else 0
-        if eng.get('step') != step or (eng.get('pct') or 0) != pct:
-            d.execute('UPDATE careers SET step=?, pct=? WHERE id=?', (step, pct, eng['id']))
-            d.commit()
+        rank, demonstrated, rows = _english_mastery(d)
+        if not d.execute("SELECT 1 FROM study_profile WHERE key='english_legacy_level_v211'").fetchone():
+            d.execute("INSERT INTO study_profile (key,value) SELECT 'english_legacy_level_v211', COALESCE((SELECT value FROM study_profile WHERE key='eng_real_level'),'') ON CONFLICT(key) DO NOTHING")
+        if eng.get('step') != rank or (eng.get('pct') or 0) != 0 or (eng.get('bank') or 0) != rank * 25:
+            d.execute('UPDATE careers SET step=?, pct=0, bank=? WHERE id=?', (rank, rank * 25, eng['id']))
+        d.commit()
+
     except Exception as e:
         print('  (aviso) no se pudo sincronizar carrera inglés:', e)
         try:
@@ -4177,6 +4202,10 @@ def career_update():
         cid = int(j.get('id'))
     except (TypeError, ValueError):
         return jsonify(error='Invalid career id'), 400
+    if field in ('step', 'pct', 'bank'):
+        row = db().execute('SELECT name FROM careers WHERE id=?', (cid,)).fetchone()
+        if row and re.search(r'ingl|english', str(row['name'] or ''), re.I):
+            return jsonify(error='English progress is derived from assessments'), 409
     if field == 'active':
         try:
             desired = 1 if int(j.get('value') or 0) else 0
@@ -4369,6 +4398,8 @@ def career_advance_stage():
     if not row:
         return jsonify(error='Career not found'), 404
     career = dict(row)
+    if re.search(r'ingl|english', str(career.get('name') or ''), re.I):
+        return jsonify(error='English progress is derived from assessments'), 409
     current = max(0, min(3, int(career.get('step') or 0)))
     target = min(4, current + 1)
     bank = target * 25
@@ -5642,6 +5673,52 @@ def asset_update():
 def asset_del(i):
     db().execute('DELETE FROM assets WHERE id=?', (i,))
     db().commit()
+    return jsonify(ok=True)
+
+
+@app.post('/api/english/assessment')
+def english_assessment_add():
+    j = request.json or {}
+    if not isinstance(j, dict):
+        return jsonify(error='Invalid assessment payload'), 400
+    kind = j.get('kind')
+    skills = j.get('skills')
+    source = str(j.get('source') or '').strip()
+    evidence = str(j.get('evidence') or '').strip()
+    if kind not in ('external', 'ai') or not source or len(source) > 160 or not evidence or len(evidence) > 2000:
+        return jsonify(error='Source and evidence are required (max 160 / 2000 characters)'), 400
+    if not isinstance(skills, dict) or any(k not in ENGLISH_SKILLS or v not in ENGLISH_LEVELS for k,v in skills.items()) or not skills:
+        return jsonify(error='Select at least one assessed skill with a valid CEFR level'), 400
+    attempt = str(j.get('attempt_id') or '')
+    if not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', attempt):
+        return jsonify(error='Invalid assessment identifier'), 400
+    today = datetime.now(timezone(timedelta(hours=-5))).date().isoformat()
+    d = db()
+    try:
+        # Lock the history row on PostgreSQL before reading/appending.
+        d.execute("INSERT INTO study_profile (key,value) VALUES ('english_assessments_v211','[]') ON CONFLICT(key) DO NOTHING")
+        if db_layer.IS_PG:
+            d.execute("SELECT value FROM study_profile WHERE key='english_assessments_v211' FOR UPDATE").fetchone()
+        rank, demonstrated, rows = _english_mastery(d)
+        if any(isinstance(r, dict) and r.get('id') == attempt for r in rows):
+            d.commit()
+            return jsonify(ok=True)
+        pf = {r['key']: r['value'] for r in d.execute('SELECT key,value FROM study_profile')}
+        if 'english_legacy_level_v211' not in pf:
+            _english_profile_put(d, 'english_legacy_level_v211', pf.get('eng_real_level',''))
+        rows.append({'id': attempt, 'date': today, 'kind': kind, 'source': source, 'evidence': evidence, 'skills': skills})
+        _english_profile_put(d, 'english_assessments_v211', json.dumps(rows, ensure_ascii=False))
+        new_rank, new_demonstrated, _ = _english_mastery(d)
+        if new_demonstrated is not None:
+            _english_profile_put(d, 'eng_real_level', ENGLISH_LEVELS[new_demonstrated])
+            q = min(new_rank, 3)
+            if pf.get('eng_q') != str(q):
+                _english_profile_put(d, 'eng_q', str(q))
+                _english_profile_put(d, 'eng_q_start_' + str(q), today)
+        d.commit()
+    except Exception:
+        d.rollback()
+        raise
     return jsonify(ok=True)
 
 
