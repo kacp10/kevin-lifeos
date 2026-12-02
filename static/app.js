@@ -283,7 +283,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + e.target.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 210;
+const FRONT_V = 211;
 const V170_ACTIVITY_EFFECTIVE_DAY = '2026-08-13';
 let MES = 0;   // mes seleccionado en Inicio (0 = julio 2026)
 let ANIME_FILTRO = 'todos';
@@ -972,16 +972,16 @@ async function configureLanguageHunterSource(force = false) {
 function languageTutorPrompt(wd, minutes = 25) {
   const cfg = languageHunterProfile();
   const pf = S.profile || {};
-  const qIdx = Math.min(+(pf.eng_q || 0), ENGLISH_TRIMESTERS.length - 1);
-  const target = ENGLISH_TRIMESTERS[qIdx]?.level || 'A2';
-  const verified = pf.eng_real_level || 'Not tested';
+  const mastery=englishMasteryState();
+  const target=mastery.target;
+  const verified=mastery.level+(mastery.best===null?' (provisional)':' (external result, self-reported)');
   const { titulo, pasos } = pasosInglesDelDia(wd);
   const learning = languageLearningContext();
   const errorText = learning.errors.length ? learning.errors.map((x,i)=>`${i+1}. ${x.wrong} → ${x.correct}${x.rule ? ` (${x.rule})` : ''}`).join('\n') : 'No recurring errors saved yet.';
   const phraseText = learning.phrases.length ? learning.phrases.map((x,i)=>`${i+1}. ${x.phrase}${x.example ? ` — ${x.example}` : ''}`).join('\n') : 'No useful phrases saved yet.';
   const wordText = learning.words.length ? learning.words.map((x,i)=>`${i+1}. ${x.word||x.correct}${x.wrong ? ` (previous error: ${x.wrong})` : ''}`).join('\n') : 'No priority words due today.';
   const previous = languageSessions().slice(-1)[0] || {};
-  return `You are my Language Hunter English tutor.\n\nTODAY\nDay: ${DIAS[wd]}\nMission: ${titulo}\nVerified level: ${verified}\nCurrent target: ${target}\nAvailable time: ${minutes} minutes\n\nSTUDY LESSON\nBook: ${cfg.book || 'Not specified'}\nBook level: ${cfg.level || 'Not specified'}\nUnit: ${cfg.unit || 'Not specified'}\nPages: ${cfg.pages || 'Not specified'}\nTopics: ${cfg.topic || 'Not specified'}\nGrammar focuses: ${cfg.grammar || 'Not specified'}\n\nMISSION STEPS\n${pasos.map((p,i)=>`${i+1}. ${p.s}: ${p.how}`).join('\n')}\n\nRECURRING ERRORS TO RETRAIN\n${errorText}\n\nUSEFUL PHRASES TO REUSE\n${phraseText}\n\nWORDS TO RETRAIN\n${wordText}\n\nPREVIOUS SESSION\nMain issue: ${previous.issue || 'No previous issue logged'}\nHomework: ${previous.homework || 'No pending homework'}\n\nRULES\nSpeak mainly in English. Ask one question at a time. Make me produce English before explaining. Correct the most important errors, ask me to retry the corrected form, deliberately reuse the saved phrases, and finish with the exact LANGUAGE HUNTER SESSION REPORT plus a compact APP LOG line.\n\nFor the final report, prefer these machine-readable section names: MAIN ISSUE, CORRECTIONS, USEFUL PHRASES, NEW WORDS FOR WORD HUNTER, HOMEWORK and APP LOG. Put each correction on its own line as wrong → correct. Under NEW WORDS FOR WORD HUNTER, add only isolated English words the learner did not know, could not recall, mistranslated or used incorrectly. Do not put full sentences there. Use one line per word in this exact format:\nword | Spanish meaning | one natural A2-B1 example\nIf a section has no items, write: None. The app accepts minor formatting variations, but keep these headings whenever possible.`;
+  return `You are my Language Hunter English tutor.\n\nTODAY\nDay: ${DIAS[wd]}\nMission: ${titulo}\nRecorded level: ${verified}\nCurrent target: ${target}\nAvailable time: ${minutes} minutes\n\nSTUDY LESSON\nBook: ${cfg.book || 'Not specified'}\nBook level: ${cfg.level || 'Not specified'}\nUnit: ${cfg.unit || 'Not specified'}\nPages: ${cfg.pages || 'Not specified'}\nTopics: ${cfg.topic || 'Not specified'}\nGrammar focuses: ${cfg.grammar || 'Not specified'}\n\nMISSION STEPS\n${pasos.map((p,i)=>`${i+1}. ${p.s}: ${p.how}`).join('\n')}\n\nRECURRING ERRORS TO RETRAIN\n${errorText}\n\nUSEFUL PHRASES TO REUSE\n${phraseText}\n\nWORDS TO RETRAIN\n${wordText}\n\nPREVIOUS SESSION\nMain issue: ${previous.issue || 'No previous issue logged'}\nHomework: ${previous.homework || 'No pending homework'}\n\nRULES\nSpeak mainly in English. Ask one question at a time. Start with a short comprehensible example or question; check understanding before asking me to produce English. Encourage natural expression and avoid interrupting for every small mistake. Correct the most important errors, ask me to retry the corrected form, deliberately reuse the saved phrases, and finish with the exact LANGUAGE HUNTER SESSION REPORT plus a compact APP LOG line.\n\nFor the final report, prefer these machine-readable section names: MAIN ISSUE, CORRECTIONS, USEFUL PHRASES, NEW WORDS FOR WORD HUNTER, HOMEWORK and APP LOG. Put each correction on its own line as wrong → correct. Under NEW WORDS FOR WORD HUNTER, add only isolated English words the learner did not know, could not recall, mistranslated or used incorrectly. Do not put full sentences there. Use one line per word in this exact format:\nword | Spanish meaning | one natural A2-B1 example\nIf a section has no items, write: None. The app accepts minor formatting variations, but keep these headings whenever possible.`;
 }
 
 function copyLanguageTutorPrompt(wd) {
@@ -2744,7 +2744,6 @@ async function load(animate) {
     const nextState = await api('/api/state?month=' + ym);
     S = nextState;
     checkVersion();
-    try { await syncCarreraIngles(); } catch (err) { console.error('[LifeOS] syncCarreraIngles failed', err); }
     const safeRender = (name, fn) => {
       try { fn(); }
       catch (err) { console.error(`[LifeOS] ${name} failed`, err); toast(`⚠ ${esc(name)} could not be drawn. The rest of the app is still available.`, 'warn'); }
@@ -5835,6 +5834,7 @@ function hunterRankFor(pctValue, achieved=false) {
   return [...HUNTER_RANKS].reverse().find(r => pctValue >= r.min)?.rank || 'E';
 }
 function expeditionMission(goal) {
+  if ((S.careers||[]).some(c=>/ingl|english/i.test(c.name||'')&&String(c.goal_id)===String(goal.id))) return englishMasteryState().rank>=4?'C1 demonstrated. Keep exploring and maintaining your skills.':'Demonstrate '+englishMasteryState().target+' across listening, reading, speaking and writing.';
   const next = String(goal.next_step || '').trim();
   if (next) return next;
   const p = Math.max(0, Math.min(100, +(goal.pct || 0)));
@@ -5915,7 +5915,8 @@ function renderExpeditions() {
   const active = goals.find(g => String(g.id) === String(activeExpeditionId)) || goals[0];
   const p = Math.max(0, Math.min(100, +(active.pct || 0)));
   const achieved = active.status === 'Lograda 🏆' || p >= 100;
-  const zoneIx = expeditionZoneIndex(p, achieved);
+  const englishRoute=(S.careers||[]).some(c=>/ingl|english/i.test(c.name||'')&&String(c.goal_id)===String(active.id));
+  const zoneIx = englishRoute?englishMasteryState().rank:expeditionZoneIndex(p, achieved);
   const rank = hunterRankFor(p, achieved);
   const currentZone = EXPEDITION_ZONES[zoneIx].name;
   const statusKey = achieved ? 'conquered' : active.status === 'Pendiente' ? 'dormant' : p >= 80 ? 'final' : p >= 60 ? 'advanced' : p >= 40 ? 'trial' : 'active';
@@ -6433,6 +6434,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V211 English Real Mastery: la disciplina y las rachas de inglés se conservan sin escrituras ni reinicios. Career y Learn English usan niveles CEFR 0/25/50/75/100; el nivel legacy es provisional y no permite conquista C1. Una evaluación externa registrada con las cuatro habilidades determina el nivel por la menor de ellas; se conserva el máximo demostrado y el historial, y las evaluaciones parciales o IA son formativas. Se reabre la conquista errónea sin tocar rangos Pirate ya reclamados. El asesor recuerda Hunter Trial cada 30 días de práctica desde la última evaluación completa.
 V210 Service Card Installments: al confirmar un servicio con tarjeta de crédito, solicitar primera cuota (mes calendario actual o siguiente dentro del plan) y 1–60 cuotas en un modal; cancelar no escribe datos. El mes del servicio sigue siendo source_month y el historial registra el importe completo, mientras compras.start y compras.cuotas controlan la deuda. Editar el servicio no reinicia las cuotas existentes. Crear y retirar explícitamente evita invertir el check al repetir una solicitud; se mantiene la protección de meses cerrados y pagos asignados. Efectivo y débito conservan su flujo. Los timeouts API conservan aviso y diagnóstico sin reintentar mutaciones automáticamente.
 
 Este prompt tiene prioridad como protocolo de trabajo para Kevin Life OS durante toda la conversación.22. V206 Historical REST guard: explicit REST dates are archived separately from current weekly shifts; Recovery must skip these dates even after a weekday changes from REST to normal. Legacy rest_exempt rows seed the historical archive during sync.
@@ -7356,33 +7358,46 @@ function diasInglesHechos() {
   }
   return dias.size;
 }
-// Sincroniza la carrera "Inglés" con tu práctica real: 30 días = 1 peldaño (25%)
-async function syncCarreraIngles() {
-  const careers = S.careers || [];
-  const eng = careers.find(c => /ingl|english/i.test(c.name || ''));
-  if (!eng) return;
-  const dias = diasInglesHechos();
-  const DIAS_POR_PELDANO = 30;
-  const step = Math.min(Math.floor(dias / DIAS_POR_PELDANO), 4);
-  const pctDelPeldano = Math.round(((dias % DIAS_POR_PELDANO) / DIAS_POR_PELDANO) * 100);
-  // solo actualizar si cambió, para no spamear el servidor (y reflejarlo local para el render)
-  if (eng.step !== step) { await api('/api/career', { body: { id: eng.id, field: 'step', value: step } }); eng.step = step; }
-  if ((eng.pct || 0) !== pctDelPeldano && step < 4) { await api('/api/career', { body: { id: eng.id, field: 'pct', value: pctDelPeldano } }); eng.pct = pctDelPeldano; }
-  if (step >= 4 && (eng.pct || 0) !== 100) { await api('/api/career', { body: { id: eng.id, field: 'pct', value: 100 } }); eng.pct = 100; }
+// V211: the backend owns the mastery percentage. Training history is read-only here.
+const ENGLISH_MASTER_SKILLS = ['Listening','Reading','Speaking','Writing'];
+function englishAssessmentRows() {
+  try { const rows=JSON.parse(S.profile?.english_assessments_v211||'[]'); return Array.isArray(rows)?rows.filter(r=>r&&typeof r==='object'):[]; } catch (_) { return []; }
+}
+function englishMasteryState() {
+  const pf=S.profile||{}, rows=englishAssessmentRows();
+  const full=rows.filter(r=>r.kind==='external'&&ENGLISH_MASTER_SKILLS.every(k=>CEFR_ORDER.includes(r.skills?.[k])));
+  const best=full.length?Math.max(...full.map(r=>Math.min(...ENGLISH_MASTER_SKILLS.map(k=>CEFR_ORDER.indexOf(r.skills[k]))))):null;
+  const legacy=pf.english_legacy_level_v211??pf.eng_real_level??'';
+  const rank=Math.min(4,best===null?Math.max(0,Math.min(3,CEFR_ORDER.indexOf(legacy))):best);
+  return {rank,best,legacy,rows,full,level:best===null?(legacy||'Not assessed'):CEFR_ORDER[best],target:rank>=4?'Maintain C1':CEFR_ORDER[rank+1]};
+}
+function englishTrialState() {
+  const st=englishMasteryState(), pf=S.profile||{};
+  const last=st.full.map(r=>r.date||'').sort().at(-1)||pf.eng_real_date||'';
+  const days=new Set((S.rdone||[]).filter(x=>x.endsWith('|ingles')&&(!last||x.split('|')[0]>last)).map(x=>x.split('|')[0])).size;
+  return {days, due:days>=30, remaining:Math.max(0,30-days)};
+}
+async function openEnglishAssessment() {
+  const options=[{v:'',t:'Not assessed'},...CEFR_ORDER.map(l=>({v:l,t:l}))];
+  const r=await modal({icon:'◇',title:'Hunter assessment',text:'Record only skills actually tested. AI feedback is formative; only one external assessment covering all four skills can advance the mastery route. Results are self-reported, not independently verified.',fields:[{type:'select',label:'Evidence type',options:[{v:'external',t:'External assessment'},{v:'ai',t:'AI practice assessment'}]},{label:'Assessment / provider',placeholder:'EF SET, Cambridge, AI speaking trial…'},...ENGLISH_MASTER_SKILLS.map(k=>({type:'select',label:k,options,value:''})),{type:'textarea',label:'Evidence / score / result reference',rows:3,placeholder:'Describe what was tested and the results'}],okText:'Save assessment'});
+  if(!r)return;
+  const skills=Object.fromEntries(ENGLISH_MASTER_SKILLS.map((k,i)=>[k,r[i+2]]).filter(x=>CEFR_ORDER.includes(x[1])));
+  if(!String(r[1]||'').trim()||!String(r[6]||'').trim()||!Object.keys(skills).length)return toast('Source, evidence and at least one skill are required','warn');
+  try { await api('/api/english/assessment',{body:{kind:r[0],source:r[1],skills,evidence:r[6],attempt_id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}}); await load(); toast('Assessment recorded. Training history preserved.'); } catch(err) { toast(err?.message||'Assessment could not be saved','err'); }
 }
 
 function renderEnglish() {
   const panel = document.getElementById('englishPanel');
   if (!panel) return;
   const pf = S.profile || {};
-  const qIdx = Math.min(+(pf.eng_q || 0), ENGLISH_TRIMESTERS.length - 1);
+  const qIdx = Math.min(englishMasteryState().rank, ENGLISH_TRIMESTERS.length - 1);
   const t = ENGLISH_TRIMESTERS[qIdx];
   const startedQ = pf['eng_q_start_' + qIdx] || '';
-  const englishCareer = (S.careers || []).find(c => /ingl|english/i.test(c.name || ''));
   const immersionDays = diasInglesHechos();
-  const trainingProgress = englishCareer ? progresoCareer(englishCareer) : Math.min(100, Math.round((immersionDays / 120) * 100));
-  const lastLevel = pf.eng_real_level || '';
-  const verifiedLevel = lastLevel || 'Not tested';
+  const mastery=englishMasteryState(), trial=englishTrialState();
+  const trainingProgress=mastery.rank*25;
+  const lastLevel = mastery.legacy || '';
+  const verifiedLevel = mastery.level;
   const lastPct = pf.eng_real_pct || '';
   const lastDate = pf.eng_real_date || '';
   let languageSessions = [];
@@ -7399,27 +7414,21 @@ function renderEnglish() {
     const now = new Date();
     daysInStage = Math.max(0, Math.floor((now - d0) / 86400000));
   }
-  const milestone = Math.min(120, (qIdx + 1) * 30);
-  const testDate = lastDate ? new Date(lastDate + 'T12:00:00') : null;
-  const stageDate = startedQ ? new Date(startedQ + 'T12:00:00') : null;
-  const testedThisStage = !!(testDate && stageDate && testDate >= stageDate);
-  const levelCheckReady = immersionDays >= milestone && !testedThisStage;
-
   panel.innerHTML = `
     <div class="eng-command-card">
       <div class="eng-command-head">
-        <div><span class="eng-command-kicker">LANGUAGE HUNTER MISSION</span><h3>${t.q}</h3></div>
-        <span class="eng-command-progress">${trainingProgress}% training</span>
+        <div><span class="eng-command-kicker">LANGUAGE HUNTER MISSION</span><h3>${mastery.rank>=4?'C1 · Maintain and explore':t.q}</h3></div>
+        <span class="eng-command-progress">${trainingProgress}% to C1</span>
       </div>
       <div class="eng-status-grid">
         <div><span>Immersion</span><b>${immersionDays} days</b></div>
-        <div><span>Verified level</span><b>${esc(verifiedLevel)}</b></div>
-        <div><span>Current target</span><b>${esc(t.level)}</b></div>
+        <div><span>${mastery.best===null?'Recorded · provisional':'Highest demonstrated'}</span><b>${esc(verifiedLevel)}</b></div>
+        <div><span>Current target</span><b>${esc(mastery.target)}</b></div>
         <div><span>Stage time</span><b>${startedQ ? `${daysInStage} days` : 'Not started'}</b></div>
       </div>
-      <div class="mini-bar green eng-training-bar"><i style="width:${trainingProgress}%"></i></div>
+      <p class="hint">Discipline never resets. CEFR milestones are separate from practice days. ${mastery.best===null?'Legacy placement is provisional until a full four-skill assessment.':'External results are self-reported.'}</p><div class="mini-bar green eng-training-bar"><i style="width:${trainingProgress}%"></i></div>
       <div class="eng-compact-meta"><span>📘 ${esc(t.book)}</span><span>🎬 ${esc(t.subs)}</span><span>⏱ ${totalMinutes} min logged</span></div>
-      <details class="eng-insights"><summary>Progress <small>${languageSessions.length} sessions · next focus: ${esc(leastSkill)}</small></summary><div class="eng-skill-mini">${skillNames.slice(0,4).map(k=>`<button type="button" title="${skillStats[k].sessions} sessions">${k}<b>${skillStats[k].minutes}m</b></button>`).join('')}</div><p class="hint">Detailed history stays in Sessions, Errors and Phrases. Your verified CEFR level changes only after an assessment.</p></details>
+      <details class="eng-insights"><summary>Progress <small>${languageSessions.length} sessions · least practiced: ${esc(leastSkill)}</small></summary><div class="eng-skill-mini">${skillNames.slice(0,4).map(k=>`<button type="button" title="${skillStats[k].sessions} sessions">${k}<b>${skillStats[k].minutes}m</b></button>`).join('')}</div><p class="hint">Detailed history stays in Sessions, Errors and Phrases. Minutes show practice volume, not skill mastery.</p></details>
     </div>
     <div class="word-hunter-summary">
       <div><span>WORD HUNTER</span><b>${wordHunterCounts().due} due today</b><small>${wordHunterCounts().learning} learning · ${wordHunterCounts().mastered} mastered</small></div>
@@ -7432,19 +7441,20 @@ function renderEnglish() {
       <div class="eng-block">✍️ <b>Write</b><span>Thu</span></div>
     </div>
     <details class="eng-test eng-test-compact">
-      <summary><span>📊 Level assessment</span>${lastLevel ? `<small>Last: ${esc(lastLevel)}${lastPct ? ` · ${esc(lastPct)}%` : ''}</small>` : '<small>Verify your real CEFR level</small>'}</summary>
-      <p class="hint">Free tests mainly measure reading and listening. Speaking and writing remain part of your daily training.</p>
+      <summary><span>◇ Hunter assessments</span>${lastLevel ? `<small>Legacy: ${esc(lastLevel)}${lastPct ? ` · ${esc(lastPct)}%` : ''}</small>` : '<small>Verify your real CEFR level</small>'}</summary>
+      <p class="hint">Check which skills your test actually covers. Partial tests and AI estimates do not advance the mastery route.</p>
       <div class="eng-test-links">
         ${ENGLISH_TESTS.map(tst => `<a href="${tst.url}" target="_blank" rel="noopener" class="eng-test-link"><b>${tst.name}</b><small>${tst.note}</small></a>`).join('')}
       </div>
-      ${lastLevel ? `<div class="eng-last">Last result: <b>${esc(lastLevel)}</b>${lastPct ? ` (${esc(lastPct)}%)` : ''}${lastDate ? ` · ${fmtFecha(lastDate)}` : ''}</div>` : ''}
-      <button class="btn-gold" id="engLevelBtn">I took a test → enter my result</button>
+      ${lastLevel ? `<div class="eng-last">Legacy result: <b>${esc(lastLevel)}</b>${lastPct ? ` (${esc(lastPct)}%)` : ''}${lastDate ? ` · ${fmtFecha(lastDate)}` : ''}</div>` : ''}
+      <p class="hint">${trial.due?'Hunter Trial ready · time for a four-skill check.':`${trial.remaining} training days until the next Hunter Trial.`}</p>
+      <div class="eng-skill-mini">${ENGLISH_MASTER_SKILLS.map(k=>{const ext=mastery.rows.filter(r=>r.kind==='external'&&CEFR_ORDER.includes(r.skills?.[k])).at(-1);const ai=mastery.rows.filter(r=>r.kind==='ai'&&CEFR_ORDER.includes(r.skills?.[k])).at(-1);return `<button type="button" title="Latest recorded results">${k}<b>${esc(ext?.skills[k]||'Not assessed')}</b><small>AI: ${esc(ai?.skills[k]||'—')}</small></button>`}).join('')}</div>
+      <p class="hint">${mastery.full.length?'Latest full result: '+CEFR_ORDER[Math.min(...ENGLISH_MASTER_SKILLS.map(k=>CEFR_ORDER.indexOf(mastery.full.at(-1).skills[k])))]+ ' · '+esc(mastery.full.at(-1).date):'No full four-skill result recorded yet.'}</p><details><summary>Assessment history · ${mastery.rows.length}</summary>${mastery.rows.slice().reverse().map(r=>`<div class="eng-last"><b>${esc(r.source)} · ${esc(r.date)}</b> (${esc(r.kind)})<br>${ENGLISH_MASTER_SKILLS.filter(k=>r.skills?.[k]).map(k=>`${k}: ${esc(r.skills[k])}`).join(' · ')}<br>${esc(r.evidence||'')}</div>`).join('')||'<p class="hint">No detailed assessments yet.</p>'}</details>
+      <button class="btn-gold" id="engLevelBtn">Record assessment</button>
     </details>
     <div class="eng-actions">
       <button class="btn-ghost" id="engTalkBtn">💬 Practice with AI tutor</button>
-      ${qIdx < ENGLISH_TRIMESTERS.length - 1
-        ? `<button class="btn-ghost" id="engNextBtn">Advance stage manually</button>`
-        : '<span class="eng-final">🏆 Final stage — reaching for C1!</span>'}
+      <span class="eng-final">${mastery.rank>=4?'◆ C1 conquered · keep exploring':'◇ Next territory: '+esc(mastery.target)}</span>
     </div>`;
 }
 
@@ -7454,58 +7464,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.id === 'wordHunterAdd') { await addWordHunterManual(); return; }
   if (e.target.id === 'wordHunterLibrary') { openWordHunterLibrary(); return; }
   if (e.target.id === 'wordHunterHelp') { await openWordHunterHelp(); return; }
-  if (e.target.id === 'engNextBtn') {
-    const pf = S.profile || {};
-    const qIdx = +(pf.eng_q || 0);
-    const t = ENGLISH_TRIMESTERS[qIdx];
-    const ok = await confirmModal('Advance quarter',
-      `Be honest with yourself: did you reach the goal — <b>"${t.goal}"</b>? Only advance if you truly can do it. If not, it's totally fine to repeat the quarter.`, false);
-    if (!ok) return;
-    await api('/api/profile', { body: { key: 'eng_q', value: String(qIdx + 1) } });
-    await api('/api/profile', { body: { key: 'eng_q_start_' + (qIdx + 1), value: hoyLocal() } });
-    celebrate({ icon: '🚀', title: 'LEVEL UP', text: `You moved to <b>${ENGLISH_TRIMESTERS[qIdx + 1].q}</b>. Your English is really growing.` });
-    load();
-    return;
-  }
-  if (e.target.id === 'engLevelBtn') {
-    const pf = S.profile || {};
-    const qIdx = Math.min(+(pf.eng_q || 0), ENGLISH_TRIMESTERS.length - 1);
-    const cur = ENGLISH_TRIMESTERS[qIdx];
-    const r = await modal({ icon: '📊', title: 'Your real test result',
-      text: 'Pick the level the test gave you (and the score % if it showed one). I\'ll tell you whether to advance or keep practicing.',
-      fields: [
-        { type: 'select', value: pf.eng_real_level || cur.level, options: CEFR_ORDER.map(l => ({ v: l, t: l })) },
-        { type: 'number', placeholder: 'Score % (optional)', min: 0, max: 100 }
-      ], okText: 'Get my verdict' });
-    if (r === null) return;
-    const measured = r[0];
-    const pct = String(r[1] || '').replace(/[^0-9]/g, '');
-    await api('/api/profile', { body: { key: 'eng_real_level', value: measured } });
-    await api('/api/profile', { body: { key: 'eng_real_pct', value: pct } });
-    await api('/api/profile', { body: { key: 'eng_real_date', value: hoyLocal() } });
-    const mOrder = CEFR_ORDER.indexOf(measured);
-    const targetOrder = CEFR_ORDER.indexOf(cur.level);
-    // etapa que te corresponde: la primera cuyo objetivo está por encima de tu nivel medido
-    let newIdx = ENGLISH_TRIMESTERS.findIndex(s => CEFR_ORDER.indexOf(s.level) > mOrder);
-    if (newIdx === -1) newIdx = ENGLISH_TRIMESTERS.length - 1;     // C1/C2: última etapa
-    const pctTxt = pct ? ` (${pct}%)` : '';
-    if (mOrder >= targetOrder && newIdx > qIdx) {
-      await api('/api/profile', { body: { key: 'eng_q', value: String(newIdx) } });
-      await api('/api/profile', { body: { key: 'eng_q_start_' + newIdx, value: hoyLocal() } });
-      celebrate({ icon: '🚀', title: 'LEVEL UP',
-        text: `Your test says <b>${measured}</b>${pctTxt}. You reached this stage's target — moving you to <b>${ENGLISH_TRIMESTERS[newIdx].q}</b>. Keep going! 🔥` });
-    } else if (mOrder >= targetOrder) {
-      await modal({ icon: '🏆', title: `Verdict: ${measured}${pctTxt}`,
-        text: `You're already at the top stage. Keep consolidating <b>${cur.level}</b> across all 4 skills. Remember: a free test barely measures speaking & writing, so keep training those here every week.`,
-        okText: 'Got it' });
-    } else {
-      await modal({ icon: '🛡', title: `Verdict: stay at ${cur.q}`,
-        text: `Your test says <b>${measured}</b>${pctTxt}, and this stage aims for <b>${cur.level}</b>. Keep practicing here a little longer — you're close. Put extra focus on the skills that felt hardest in the test.`,
-        okText: 'Keep practicing' });
-    }
-    load();
-    return;
-  }
+  if (e.target.id === 'engLevelBtn') { await openEnglishAssessment(); return; }
   if (e.target.id === 'engTalkBtn') {
     if (typeof sendPrompt === 'function')
       sendPrompt("Act as my English tutor. Use only English unless I explicitly ask for Spanish. Start with today's Life training focus, ask one question at a time, correct my mistakes after I answer, explain the correction briefly, make me repeat the improved sentence, and finish with my 3 most important recurring mistakes plus a short homework task.");
@@ -7518,7 +7477,7 @@ document.addEventListener('click', async (e) => {
     const info = {
       overview: ['📅', 'Life', 'Your daily routine, career training, practical skills, English and weekly shifts live here. The order follows what you use most often.'],
       routine: ['✓', 'Today', 'Choose a date, complete the activities you actually do and add or schedule anything extra. Life keeps its existing links with Habits.'],
-      careers: ['🗺', 'Career paths', 'Each career moves through Fundamentals, Intermediate, Projects and Professional. Courses keep their own progress and platform. You decide when a regular career stage is conquered; completing a course does not advance it automatically. English is different: immersion days drive training progress and CEFR tests verify your real level.'],
+      careers: ['🗺', 'Career paths', 'Each career moves through Fundamentals, Intermediate, Projects and Professional. Courses keep their own progress and platform. You decide when a regular career stage is conquered; completing a course does not advance it automatically. English is different: CEFR assessment evidence drives mastery, while practice days measure discipline.'],
       skills: ['⚔', 'Hunter Skill Academy', 'Practice one real-world skill at a time. Course skills still remain connected to finished courses and Hunter Profile.'],
       workweek: ['🗓', 'Work week', 'Set your normal shift for each weekday. When a Monday–Friday day is marked Rest, the nearest visible date is also saved as an exceptional rest day, so it does not break Habit streaks or lower the monthly completion denominator.']
     }[lifeHelp.dataset.lifeHelp];
@@ -7573,14 +7532,7 @@ function metaDeCarrera(c) {
 
 function progresoCareer(c) {
   const step = Math.max(0, Math.min(4, Number(c.step || 0)));
-  // English is a special immersion career: its saved percentage is the partial progress
-  // inside the current 30-day block. Restore that gradual slice instead of treating it
-  // like a manually conquered multi-course career.
-  if (/ingl|english/i.test(c.name || '')) {
-    if (step >= 4) return 100;
-    const partial = Math.max(0, Math.min(100, Number(c.pct || 0)));
-    return Math.min(100, Math.round(step * 25 + partial * 0.25));
-  }
+  if (/ingl|english/i.test(c.name || '')) return englishMasteryState().rank*25;
   // V120 regular careers: only explicitly conquered stages move the career/linked Goal.
   // Course percentages remain independent evidence and never multiply the 25% stage reward.
   return Math.min(Math.max(Number(c.bank || 0), step * 25), 100);
@@ -7656,7 +7608,7 @@ function renderCareer() {
     const completedPath = prog >= 100;
     const esIngles = /ingl|english/i.test(c.name || '');
     const diasIng = esIngles ? diasInglesHechos() : 0;
-    const dots = PELDANOS.map((p, i) => `<span class="peldano ${i < step || completedPath ? 'done' : i === step ? 'now' : ''}">${i < step || completedPath ? '✓' : i + 1}. ${p}</span>`).join('');
+    const dots = (esIngles?['A2','B1','B2','C1']:PELDANOS).map((p, i) => `<span class="peldano ${i < step || completedPath ? 'done' : i === step ? 'now' : ''}">${i < step || completedPath ? '✓' : i + 1}. ${p}</span>`).join('');
     const careerActiveCourses = activeCourses.filter(x => String(x.career_id) === String(c.id));
     const myDone = done.filter(d => String(d.career_id || '') === String(c.id) || d.career === c.name);
     const renderActiveCourse = course => `
@@ -7678,7 +7630,7 @@ function renderCareer() {
       <header class="career-head"><div><span class="career-kicker">HUNTER TRAINING ROUTE</span><b>${c.icon || '🎯'} ${esc(c.name)}</b></div><span class="career-prog">${prog}% to goal</span></header>
       <div class="peldano-row">${dots}</div>
       <div class="mini-bar green career-overall-bar"><i style="width:${prog}%"></i></div>
-      ${esIngles ? `<section class="career-stage-head english-career-stage"><div><span>IMMERSION PATH</span><h3>${PELDANOS[step] || 'Professional'}</h3><p>Progress comes from completed English training days; CEFR level is verified through assessments.</p></div><a class="btn-ghost english-panel-link" href="#englishPanel">Open English mastery</a></section><div class="eng-auto">🔥 <b>${diasIng} days</b> of English practice logged · <b>${prog}%</b> training progress.</div>` : `<section class="career-stage-head"><div><span>STEP ${step + 1}</span><h3>${PELDANOS[step]}</h3><p>${STEP_DESC[step] || ''}</p></div><button class="advance-career-stage ${completedPath ? 'done' : ''}" data-advance-stage="${c.id}" ${completedPath ? 'disabled' : ''}>${completedPath ? '✓ Path conquered' : nextLabel}</button></section><section class="career-active-courses"><div class="career-section-title"><div><span>ACTIVE COURSES</span><b>${PELDANOS[step]} training · ${careerActiveCourses.length}/5</b></div><div class="career-route-actions"><button class="planned-courses-btn" data-planned-courses="${c.id}" title="Courses waiting in the route"><span class="planned-courses-icon" aria-hidden="true">▤</span><span>Planned</span>${plannedForCareer(c.id).length?`<b class="planned-courses-count">${plannedForCareer(c.id).length}</b>`:''}</button><button class="route-tutor-btn" data-route-tutor="${c.id}" title="Career Route Tutor">🧭 Tutor</button><button class="add-active-course" data-add-active-course="${c.id}" ${careerActiveCourses.length>=5?'disabled title="Maximum 5 active courses"':''}>＋ Add course</button></div></div>${activeHtml}</section>`}
+      ${esIngles ? `<section class="career-stage-head english-career-stage"><div><span>IMMERSION PATH</span><h3>${esc(englishMasteryState().rank>=4?'C1 · Maintain and explore':englishMasteryState().level+' → '+englishMasteryState().target)}</h3><p>Mastery follows recorded assessment evidence. Practice days remain a separate lifetime discipline record.</p></div><a class="btn-ghost english-panel-link" href="#englishPanel">Open English mastery</a></section><div class="eng-auto">🔥 <b>${diasIng} days</b> of English practice logged · <b>${prog}%</b> toward C1.</div>` : `<section class="career-stage-head"><div><span>STEP ${step + 1}</span><h3>${PELDANOS[step]}</h3><p>${STEP_DESC[step] || ''}</p></div><button class="advance-career-stage ${completedPath ? 'done' : ''}" data-advance-stage="${c.id}" ${completedPath ? 'disabled' : ''}>${completedPath ? '✓ Path conquered' : nextLabel}</button></section><section class="career-active-courses"><div class="career-section-title"><div><span>ACTIVE COURSES</span><b>${PELDANOS[step]} training · ${careerActiveCourses.length}/5</b></div><div class="career-route-actions"><button class="planned-courses-btn" data-planned-courses="${c.id}" title="Courses waiting in the route"><span class="planned-courses-icon" aria-hidden="true">▤</span><span>Planned</span>${plannedForCareer(c.id).length?`<b class="planned-courses-count">${plannedForCareer(c.id).length}</b>`:''}</button><button class="route-tutor-btn" data-route-tutor="${c.id}" title="Career Route Tutor">🧭 Tutor</button><button class="add-active-course" data-add-active-course="${c.id}" ${careerActiveCourses.length>=5?'disabled title="Maximum 5 active courses"':''}>＋ Add course</button></div></div>${activeHtml}</section>`}
       <footer class="career-foot">${c.active ? `<button class="active-badge remove-focus" data-career="${c.id}" title="Remove from Life daily focus">★ Active focus · Remove</button>` : `<button class="set-active" data-career="${c.id}">Set as focus</button>`}<button class="del-x" data-type="career" data-id="${c.id}" title="Delete career">✕</button></footer>
       ${esIngles ? '' : `<section class="career-courses"><b class="mini-title">Finished courses</b>${finishedHtml}</section>`}
     </article>`;
@@ -9962,17 +9914,8 @@ function petCheckAppointments() {
 
 function languageLevelCheckAdvice() {
   try {
-    const pf=S.profile||{};
-    const qIdx=Math.min(+(pf.eng_q||0),ENGLISH_TRIMESTERS.length-1);
-    const target=ENGLISH_TRIMESTERS[qIdx]?.level||'A2';
-    const milestone=Math.min(120,(qIdx+1)*30);
-    const immersionDays=diasInglesHechos();
-    const lastDate=pf.eng_real_date||'';
-    const stageStart=pf['eng_q_start_'+qIdx]||'';
-    const testedThisStage=!!(lastDate&&stageStart&&lastDate>=stageStart);
-    if(immersionDays>=milestone&&!testedThisStage){
-      return `🤖 Hunter, you have ${immersionDays} immersion days. Your ${target} level check mission is ready. Take the assessment, then enter the result in English mastery.`;
-    }
+    const trial=englishTrialState(), mastery=englishMasteryState();
+    if(trial.due) return `Hunter, your four-skill Hunter Trial is ready. Explore your ${mastery.target} readiness in English mastery. Your practice streak is independent of exams.`;
   }catch(_error){}
   return '';
 }
