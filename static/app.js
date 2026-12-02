@@ -276,14 +276,15 @@ function renderAdvisor(ingreso, needs, save, debt) {
 
 /* ---------- tabs ---------- */
 document.getElementById('tabs').addEventListener('click', (e) => {
-  if (e.target.tagName !== 'BUTTON') return;
+  const button = e.target.closest('button[data-tab]');
+  if (!button || !e.currentTarget.contains(button)) return;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  e.target.classList.add('active');
-  document.getElementById('tab-' + e.target.dataset.tab).classList.add('active');
+  button.classList.add('active');
+  document.getElementById('tab-' + button.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 215;
+const FRONT_V = 216;
 const V170_ACTIVITY_EFFECTIVE_DAY = '2026-08-13';
 let MES = 0;   // mes seleccionado en Inicio (0 = julio 2026)
 let ANIME_FILTRO = 'todos';
@@ -6550,6 +6551,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V216 Hunter Visual Identity: menú principal con diez SVG locales estilo Lucide, blancos y dorados en sección activa: layout-dashboard, swords, flame, target, calendar-days, dumbbell, sparkles, circle-play, book-open y trophy. Conserva etiquetas, data-tab, navegación, scroll táctil móvil y módulos existentes. No modifica rachas ni datos.
 V215 Language Hunter Layout Polish: el modal diario de English compacta su ancho, jerarquía tipográfica y espaciado para escritorio y móvil. Recommended resources se renderiza como tarjeta compacta y responsive, con recursos en grilla limpia y etiquetas de habilidades formateadas como “Listening · Reading” en lugar de texto pegado. No cambia la lógica de rachas, checks, especialidades semanales, aventuras, AI Training Arena ni Hunter Trials.\nV214 Weekly Specialization & Hunter Trials: Life y el modal usan la especialidad real por fecha (Speaking, Listening, Reading, Writing, Conversation, Immersion, Review). Nuevas misiones abren directamente con modo Hunter y contenido libre; los planes V212/V213 guardados y los checks legacy conservan sus pasos. Elegir otra aventura es opcional antes de checks. Efekta es material opcional. Mini Trial cada 7 días y Hunter Trial cada 30 días desde evaluación pertinente; solo evidencia externa completa promueve CEFR según V211. Mascota avisa y permite aplazar avisos 3 días; resumen semanal y recomendaciones por evidencia, exportación de evaluaciones a NotebookLM sin alterar lotes activos. Rachas, REST, Recovery y datos históricos intactos.
 V213 AI Training Arena: ocho modos de IA, preferencias y contexto de lección activa o aventura, prompt editable y reportes legacy compatibles con ARENA FEEDBACK. Natural English conserva frases y permite significado, contexto, registro y cinco estados autodeclarados; Errors y Phrases ya no descartan registros por límite de 200. No se alteran checks, rachas, REST, Recovery, CEFR ni finanzas.
 V212 Immersion World: English permite elegir aventura e intensidad por fecha, con selección persistente y bloqueada mientras existan checks parciales. Las misiones históricas y parciales legacy conservan sus pasos originales. Immersion Hub, Bookshelf, Shadowing Lab y field logs son datos separados en study_profile; no alteran CEFR, rachas, REST, Recovery ni finanzas. El tutor usa el contexto de la aventura; el registro de recursos es opcional y no certifica dominio.
