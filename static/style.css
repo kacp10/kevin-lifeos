@@ -4924,3 +4924,13 @@ body.hunter-profile-open {
 
 /* V220 — Banking identity, scoped to payment controls */
 .bank-mark{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;vertical-align:middle;color:#f4f4f8}.bank-mark img{display:block;width:22px;height:22px;object-fit:contain;border-radius:4px}.bank-mark img[hidden],.bank-fallback,.bank-options[hidden],.bank-picker select[hidden]{display:none!important}.bank-mark.bank-missing .bank-fallback{display:inline-flex!important}.bank-mark svg{width:20px;height:20px}.bank-picker{position:relative;min-width:0;width:100%;text-align:left}.expense-form>.bank-picker{flex:1;min-width:150px;width:auto;align-self:flex-start}.bank-trigger,.bank-option{display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:44px;padding:8px 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:#151126;color:var(--txt);font:inherit;font-size:.85rem;text-align:left;cursor:pointer}.bank-label{flex:1;min-width:0;overflow-wrap:anywhere}.bank-options{display:grid;gap:3px;padding:5px;margin-top:5px;border:1px solid var(--line);border-radius:10px;background:#151126;max-height:260px;overflow-y:auto;overscroll-behavior:contain}.bank-option{border-color:transparent;background:transparent}.bank-option[aria-pressed=true]{background:rgba(245,185,66,.12);border-color:rgba(245,185,66,.25)}.bank-trigger:focus-visible,.bank-option:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}.bank-option:hover{background:rgba(255,255,255,.07)}.modal-icon .bank-mark,.modal-icon .bank-mark img{width:40px;height:40px}.modal-icon .bank-mark svg{width:34px;height:34px}.hunter-card-head .bank-mark{margin-right:4px}@media(max-width:680px){.expense-form>.bank-picker{width:100%;min-width:0}.bank-options{max-height:240px}.bank-trigger,.bank-option{font-size:.85rem;min-height:44px}}
+
+/* V221 — floating bank menu: no layout expansion, also inside scrollable modals. */
+.bank-options[popover]{position:fixed;inset:auto;margin:0;box-sizing:border-box;min-width:0;max-width:calc(100vw - 16px);box-shadow:0 12px 32px rgba(0,0,0,.55);color:var(--txt);scrollbar-width:thin;scrollbar-color:#514962 #151126;overflow-x:hidden}
+.bank-options[popover]:not(:popover-open){display:none!important}
+.bank-options .bank-label{overflow-wrap:normal;word-break:normal;line-height:1.25}
+.bank-trigger .bank-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.expense-form>.bank-picker{align-self:stretch;display:flex;align-items:stretch}
+.expense-form>.bank-picker>.bank-trigger{height:auto}
+.modal-card .bank-picker{margin-bottom:12px}
+@media(max-width:680px){.expense-form>.bank-picker{flex:0 0 auto}.bank-options[popover]{max-width:calc(100vw - 16px)}}
