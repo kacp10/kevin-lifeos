@@ -284,7 +284,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + button.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 219;
+const FRONT_V = 220;
 // V217 · Local presentation-only SVGs. Never store SVG markup in profile or routine data.
 const HUNTER_INTERNAL_ICON_PATHS = {"map-pin":"<path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","layout-dashboard": "<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>", "swords": "<path d=\"m14.5 17.5 3 3 3-3-3-3M13 19l6-6M3 3l3 .5L17 14.5M3 3l.5 3L14.5 17M9.5 14.5 6 18M6 15l3 3M3 21l3-3M14 10l6.5-6.5L21 3l-3 .5-6 6\"/>", "flame": "<path d=\"M8.5 14.5A6 6 0 0 1 12 3c.5 3 2 4.5 4 6.5 1.5 1.5 3 3.5 3 6A7 7 0 1 1 5 15c0-1.5.5-3 1-4 0 2 1 3 2.5 3.5Z\"/><path d=\"M12 21a3 3 0 0 0 3-3c0-1.5-1-2.5-3-4-2 1.5-3 2.5-3 4a3 3 0 0 0 3 3Z\"/>", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "dumbbell": "<path d=\"m6.5 17.5 11-11M4 21l2-2M18 6l2-2\"/><rect x=\"3\" y=\"12\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 5.5 17)\"/><rect x=\"16\" y=\"2\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 18.5 7)\"/>", "sparkles": "<path d=\"M9.5 3 11.6 8.4 17 10.5l-5.4 2.1L9.5 18l-2.1-5.4L2 10.5l5.4-2.1L9.5 3ZM19 3v4M17 5h4M18 13l1.5 3.5L23 18l-3.5 1.5L18 23l-1.5-3.5L13 18l3.5-1.5L18 13Z\"/>", "circle-play": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m10 8 6 4-6 4V8Z\"/>", "book-open": "<path d=\"M12 7v14M3 4h4a5 5 0 0 1 5 5 5 5 0 0 1 5-5h4v15h-4a5 5 0 0 0-5 2 5 5 0 0 0-5-2H3V4Z\"/>", "trophy": "<path d=\"M8 21h8M12 17v4M7 4h10v8a5 5 0 0 1-10 0V4ZM7 6H4v3a4 4 0 0 0 3 4M17 6h3v3a4 4 0 0 1-3 4\"/>", "calendar-days": "<path d=\"M8 2v4M16 2v4M3 10h18\"/><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01\"/>", "chart-no-axes-column": "<path d=\"M4 20V12M10 20V4M16 20V9M22 20V15\"/>", "lock-open": "<path d=\"M7 11V7a5 5 0 0 1 9-3M12 15v3\"/><rect x=\"4\" y=\"11\" width=\"16\" height=\"11\" rx=\"2\"/>", "receipt": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 13h8\"/>", "shopping-cart": "<path d=\"M2 3h3l3 13h12l2-10H6\"/><circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"19\" cy=\"20\" r=\"1\"/>", "list-checks": "<path d=\"m3 6 2 2 4-4M11 6h10M3 15l2 2 4-4M11 15h10\"/>", "calendar-clock": "<path d=\"M12 21H4V5h16v6M8 2v6M16 2v6M4 10h16M17 14v4l3 1\"/>", "wallet": "<path d=\"M20 8V5H4v14h16v-5M16 9h6v5h-6a2.5 2.5 0 0 1 0-5Z\"/>", "landmark": "<path d=\"m3 8 9-5 9 5ZM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18\"/>", "piggy-bank": "<path d=\"M5 10C5 5 15 3 19 8l3 1v5l-3 1-2 4h-3v-3H8v3H5l-2-5H1v-4h4M13 7h3\"/>", "flag": "<path d=\"M5 22V3c5-4 9 4 15 0v12c-6 4-10-4-15 0\"/>", "receipt-text": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 12h8M8 15h5\"/>", "credit-card": "<path d=\"M2 9h20M6 15h4\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"3\"/>", "skull": "<path d=\"M8 20v-3a8 8 0 1 1 8 0v3ZM10 17v3M14 17v3\"/><circle cx=\"9\" cy=\"10\" r=\"1\"/><circle cx=\"15\" cy=\"10\" r=\"1\"/>", "refresh-cw": "<path d=\"M20 7a9 9 0 0 0-15-1L2 10M2 4v6h6M4 17a9 9 0 0 0 15 1l3-4M16 14h6v6\"/>", "pencil": "<path d=\"m15 4 5 5M3 21l5-1L21 7l-5-5L3 15Z\"/>", "triangle-alert": "<path d=\"M12 3 2 21h20ZM12 9v5M12 17h.01\"/>", "circle-check": "<path d=\"m7 12 3 3 7-7\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "x": "<path d=\"m6 6 12 12M18 6 6 18\"/>", "map": "<path d=\"m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17\"/>", "scroll-text": "<path d=\"M5 18V5a3 3 0 0 1 3-3h11v15M5 18a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3H10a3 3 0 0 1-5 0M9 7h6M9 11h6\"/>", "settings": "<path d=\"m9 3 1-1h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "calendar-plus": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M12 13v6M9 16h6\"/>", "brain": "<path d=\"M12 4C9-1 3 3 5 7c-5 2-4 8 0 9-1 5 5 7 7 3 3 4 9 2 7-3 4-2 5-7 0-9 1-5-5-8-7-3ZM12 4v15M5 7l3 3M19 7l-3 3M5 16l3-3M19 16l-3-3\"/>", "bed-double": "<path d=\"M3 20V5M21 20V10H3M3 16h18M7 10V6h10v4M7 7h4M13 7h4\"/>", "droplet": "<path d=\"M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z\"/>", "heart-handshake": "<path d=\"M3 9c-4-6 5-10 9-4 4-6 13-2 9 4l-9 11-9-11ZM7 12l5-5 5 5M9 15l3 3M12 12l3 3\"/>", "moon": "<path d=\"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z\"/>", "briefcase-business": "<path d=\"M3 7h18v14H3ZM8 7V3h8v4M3 12h18M10 12v3h4v-3\"/>", "droplets": "<path d=\"M8 3C5 7 3 10 3 13a5 5 0 0 0 10 0C13 10 11 7 8 3ZM17 8c-3 4-4 6-4 9a4 4 0 0 0 8 0c0-3-1-5-4-9Z\"/>", "scissors": "<path d=\"m7 7 14 14M7 17 21 3\"/><circle cx=\"5\" cy=\"5\" r=\"3\"/><circle cx=\"5\" cy=\"19\" r=\"3\"/>", "washing-machine": "<path d=\"M3 2h18v20H3ZM3 7h18M6 4h.01M10 4h.01\"/><circle cx=\"12\" cy=\"14\" r=\"5\"/>", "ruler": "<path d=\"m3 15 12-12 6 6L9 21ZM7 11l3 3M11 7l3 3M15 3l3 3\"/>", "clipboard-check": "<path d=\"M8 4H5v18h14V4h-3M8 2h8v5H8ZM8 14l3 3 5-6\"/>", "book-marked": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M9 3v9l3-2 3 2V3\"/>", "folders": "<path d=\"M3 6h7l2 2h9v12H3ZM5 3h7l2 2h6\"/>", "messages-square": "<path d=\"M3 3h14v11H8l-5 4ZM8 17h9l4 4V8h-2\"/>", "history": "<path d=\"M3 12a9 9 0 1 1 3 7M3 5v7h7M12 7v5l4 2\"/>", "rocket": "<path d=\"M7 15 3 21l6-2M9 14l-2-4 3-5c3-3 7-4 11-2 1 5-1 9-4 12l-5 3ZM15 18l1 3 4-5v-3\"/>", "graduation-cap": "<path d=\"m2 9 10-5 10 5-10 5ZM6 11v6c4 3 8 3 12 0v-6M22 9v8\"/>", "compass": "<path d=\"m15 9-2 4-4 2 2-4Z\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "award": "<path d=\"m8 15-3 7 7-3 7 3-3-7\"/><circle cx=\"12\" cy=\"9\" r=\"6\"/>", "user-round": "<path d=\"M4 22v-3a8 8 0 0 1 16 0v3\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "chart-line": "<path d=\"M3 3v18h18M6 15l5-5 4 4 6-8\"/>", "biceps-flexed": "<path d=\"M5 13c-2-6 3-9 5-10l3 3-2 4c6-2 11 2 10 7-1 4-8 5-13 3-4-1-6-4-3-7ZM8 13l3-3\"/>", "footprints": "<path d=\"M8 3c-4 0-5 7-2 9s6-2 5-5-1-4-3-4ZM16 11c-4 0-5 7-2 9s6-2 5-5-1-4-3-4Z\"/>", "zap": "<path d=\"m13 2-10 12h8l-1 8 11-13h-8Z\"/>", "leaf": "<path d=\"M3 21c5-9 9-11 16-14M5 17C-1 5 12 4 22 2c-1 13-7 20-17 15Z\"/>", "timer": "<path d=\"M12 8v5l3 2M9 2h6M19 5l2-2\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>", "scale": "<path d=\"M3 3h18v18H3ZM7 10a5 5 0 0 1 10 0M12 10l3-3\"/>", "heart-pulse": "<path d=\"M3 8c-3-6 5-8 9-3 4-5 12-3 9 3l-9 13-9-13ZM3 12h5l2-4 3 8 2-4h6\"/>", "eye": "<path d=\"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "radio": "<path d=\"M2 10a14 14 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 19h.01\"/>", "image-plus": "<path d=\"M3 3h12v18H3ZM3 17l5-5 7 7M18 3v8M14 7h8\"/>", "plus-circle": "<path d=\"M12 7v10M7 12h10\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "book": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17\"/>", "calendar-range": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M7 14h10M7 17h7\"/>", "trending-up": "<path d=\"m3 17 7-7 4 4 7-8M15 6h6v6\"/>", "search": "<path d=\"m16 16 5 5\"/><circle cx=\"10\" cy=\"10\" r=\"7\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3\"/>", "book-plus": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M12 7v8M8 11h8\"/>", "sword": "<path d=\"M3 21l5-5M3 14l7 7M7 15 19 3h3v3L10 18\"/>", "crown": "<path d=\"m3 6 5 5 4-8 4 8 5-5-3 14H6Z\"/>", "shield-check": "<path d=\"M12 2 3 6v7c0 5 9 9 9 9s9-4 9-9V6ZM8 12l3 3 5-6\"/>", "medal": "<path d=\"m7 2 5 9 5-9M5 2h14\"/><circle cx=\"12\" cy=\"16\" r=\"6\"/>", "star": "<path d=\"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z\"/>", "library": "<path d=\"M3 3h4v18H3ZM9 3h4v18H9ZM15 4l4-1 4 17-4 1Z\"/>", "layers": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "hexagon": "<path d=\"m12 2 9 5v10l-9 5-9-5V7Z\"/>", "badge-check": "<path d=\"m12 2 3 3 4 1 1 4 2 2-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-2 1-4 4-1ZM8 12l3 3 5-6\"/>", "gem": "<path d=\"m3 8 4-5h10l4 5-9 13ZM3 8h18M7 3l5 18 5-18\"/>"};
 Object.assign(HUNTER_INTERNAL_ICON_PATHS, {"house": "<path d=\"m3 10 9-7 9 7v11H3Z M9 21v-8h6v8\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l4 2\"/>", "bot": "<rect x=\"4\" y=\"7\" width=\"16\" height=\"13\" rx=\"3\"/><path d=\"M12 3v4M1 12h3M20 12h3M8 12h.01M16 12h.01M8 16h8\"/>", "banknote": "<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M5 9h1M18 15h1\"/>", "film": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4\"/>", "motorcycle": "<circle cx=\"5\" cy=\"17\" r=\"4\"/><circle cx=\"19\" cy=\"17\" r=\"4\"/><path d=\"m5 17 5-8 4 8H5M14 17l5-10h-4M8 9h5\"/>", "laptop": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"m5 16-3 5h20l-3-5\"/>", "car": "<path d=\"m4 10 2-6h12l2 6M3 10h18v8H3ZM5 18v3M19 18v3M7 14h1M16 14h1\"/>", "plane": "<path d=\"m22 2-8 20-3-9-9-3Z M11 13 22 2\"/>", "headphones": "<path d=\"M3 14v-3a9 9 0 0 1 18 0v3\"/><rect x=\"3\" y=\"13\" width=\"4\" height=\"7\" rx=\"2\"/><rect x=\"17\" y=\"13\" width=\"4\" height=\"7\" rx=\"2\"/>", "phone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "gamepad": "<path d=\"M7 7h10c3 0 5 4 5 9s-4 5-7 1H9c-3 4-7 4-7-1s2-9 5-9Z M6 12h6M9 9v6M16 11h.01M19 14h.01\"/>", "shirt": "<path d=\"m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z\"/>", "heart": "<path d=\"M12 21 3 12C-3 3 8 0 12 7c4-7 15-4 9 5Z\"/>", "gift": "<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\"/><path d=\"M5 12v9h14v-9M12 8v13M12 8C3 8 5 0 9 3l3 5c9 0 7-8 3-5Z\"/>", "camera": "<path d=\"M3 6h5l2-3h4l2 3h5v15H3Z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/>", "coffee": "<path d=\"M3 8h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h2a3 3 0 0 1 0 6h-2M6 3v2M11 3v2\"/>", "music": "<path d=\"M9 18V5l11-3v13M9 18a3 3 0 1 1-3-3h3M20 15a3 3 0 1 1-3-3h3\"/>"});
@@ -1426,6 +1426,32 @@ function shoppingPayMethods() {
   const wanted = ['Efectivo', 'Nequi', 'Davivienda', 'Banco de Bogotá', 'Codensa', 'ADDI', 'Tarjeta Nicole'];
   return wanted.map(id => payMethod(id)).filter((m, i, arr) => m && arr.findIndex(x => x.id === m.id) === i);
 }
+// V220: presentation only. Native select remains the source of truth.
+const BANK_ASSETS = Object.freeze({'Nequi':'nequi','Daviplata':'daviplata','NU':'nu','Bancolombia':'bancolombia','Davivienda':'davivienda','Tarjeta DV':'davivienda','Codensa':'codensa','Banco de Bogotá':'banco-bogota','ADDI':'addi'});
+function bankingIcon(id) {
+  const key=String(id||''); const name=Object.hasOwn(BANK_ASSETS,key)?BANK_ASSETS[key]:null;
+  const fallback=hunterInternalIcon(key==='Efectivo'?'banknote':'credit-card');
+  return name?`<span class="bank-mark"><img src="/static/img/banks/${name}.webp" alt="" width="22" height="22"><span class="bank-fallback">${fallback}</span></span>`:`<span class="bank-mark">${fallback}</span>`;
+}
+// Local image failures must never prevent payment selection.
+document.addEventListener('error', e=>{if(e.target.matches?.('.bank-mark img')){e.target.hidden=true;e.target.parentElement.classList.add('bank-missing');}},true);
+function enhanceBankSelect(select){
+  if(!select||select.dataset.bankReady==='1')return;
+  const wrapper=document.createElement('div');wrapper.className='bank-picker';
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='bank-trigger';trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Payment method');
+  const list=document.createElement('div');list.className='bank-options';list.hidden=true;list.setAttribute('role','group');list.setAttribute('aria-label','Payment methods');
+  select.before(wrapper);wrapper.append(select,trigger,list);
+  const close=()=>{list.hidden=true;trigger.setAttribute('aria-expanded','false');};
+  const sync=()=>{const o=select.selectedOptions[0];trigger.innerHTML=bankingIcon(select.value)+`<span class="bank-label">${esc(o?.textContent||'Select payment method')}</span><span aria-hidden="true">⌄</span>`;trigger.disabled=select.disabled;trigger.setAttribute('aria-label','Payment method: '+(o?.textContent||''));};
+  const open=()=>{document.querySelectorAll('.bank-picker').forEach(x=>{if(x!==wrapper)x._bankClose?.();});list.replaceChildren();for(const o of select.options){const b=document.createElement('button');b.type='button';b.className='bank-option';b.disabled=o.disabled;b.setAttribute('aria-pressed',String(o.selected));b.innerHTML=bankingIcon(o.value)+`<span class="bank-label">${esc(o.textContent)}</span><span aria-hidden="true">${o.selected?'✓':''}</span>`;b.onclick=()=>{select.value=o.value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));close();trigger.focus();};list.append(b);}list.hidden=false;trigger.setAttribute('aria-expanded','true');};
+  wrapper._bankClose=close;trigger.onclick=()=>list.hidden?open():close();
+  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();close();trigger.focus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();if(list.hidden)open();const rows=[...list.querySelectorAll('button:not(:disabled)')];if(!rows.length)return;const i=rows.indexOf(document.activeElement);rows[e.key==='Home'?0:e.key==='End'?rows.length-1:e.key==='ArrowDown'?(i+1)%rows.length:i<0?rows.length-1:(i-1+rows.length)%rows.length].focus();}});
+  wrapper.addEventListener('focusout',e=>{if(e.relatedTarget&&!wrapper.contains(e.relatedTarget))close();});
+  select.addEventListener('change',sync);select.addEventListener('input',sync);select.form?.addEventListener('reset',()=>{close();queueMicrotask(sync);});
+  select.dataset.bankReady='1';select.hidden=true;sync();
+}
+document.addEventListener('pointerdown',e=>{document.querySelectorAll('.bank-picker').forEach(w=>{if(!w.contains(e.target))w._bankClose?.();});},true);
+
 // el ingreso del mes actual (editable) o el del plan por defecto
 function ingresoDelMes(i) {
   const monthKey2 = S.plan.months[i];
@@ -1652,7 +1678,7 @@ function modal({ icon = '⚔', title = '', text = '', fields = [], okText = 'Con
     const fieldsHtml = fields.map((f, i) => {
       const lab = f.label ? `<label class="mfield-lab">${f.label}</label>` : '';
       if (f.type === 'select')
-        return lab + `<select data-i="${i}">${f.options.map(o => { const v = o.v ?? o; const t = o.t ?? o; const sel = (f.value != null && String(f.value) === String(v)) ? ' selected' : ''; return `<option value="${v}"${sel}>${t}</option>`; }).join('')}</select>`;
+        return lab + `<select data-i="${i}" ${f.bankPicker?'data-bank-picker="1"':''}>${f.options.map(o => { const v = o.v ?? o; const t = o.t ?? o; const sel = (f.value != null && String(f.value) === String(v)) ? ' selected' : ''; return `<option value="${v}"${sel}>${t}</option>`; }).join('')}</select>`;
       if (f.type === 'money') {
         const initVal = f.value != null && f.value !== '' ? Number(f.value).toLocaleString('es-CO') : '';
         return lab + `<input data-i="${i}" data-money="1" type="text" inputmode="numeric" placeholder="${f.placeholder || ''}" value="${initVal}">`;
@@ -1728,7 +1754,8 @@ function modal({ icon = '⚔', title = '', text = '', fields = [], okText = 'Con
         inp.value = limpio ? Number(limpio).toLocaleString('es-CO') : '';
       });
     });
-    const first = back.querySelector('input, select');
+    back.querySelectorAll('select[data-bank-picker]').forEach(enhanceBankSelect);
+    const first = back.querySelector('input:not([hidden]), select:not([hidden]), .bank-trigger');
     if (first) setTimeout(() => first.focus(), 100);
   });
 }
@@ -3203,7 +3230,7 @@ document.addEventListener('click', async (e) => {
       text: `<b>${esc(it.name)}</b> — how much did it cost and how did you pay? Cash/Nequi leave your available income now. Credit cards create the same installment flow used by “Used a card? Installment purchase”.`,
       fields: [
         { type: 'money', label: 'Amount', placeholder: 'e.g. 25.000' },
-        { type: 'select', label: 'Paid with', options: shoppingPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) }
+        { type: 'select', bankPicker: true, label: 'Paid with', options: shoppingPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) }
       ], okText: 'Continue' });
     if (r === null) return;
     const amount = +String(r[0] || '').replace(/[^0-9]/g, '') || 0;
@@ -3212,7 +3239,7 @@ document.addEventListener('click', async (e) => {
     let cuotas = 0, startM = -1;
 
     if (amount > 0 && m.card) {
-      const rc = await modal({ icon: m.logo, title: 'Paid with ' + m.label,
+      const rc = await modal({ icon: bankingIcon(m.id), title: 'Paid with ' + m.label,
         text: `<b>${esc(it.name)}</b> becomes a real purchase on <b>${esc(m.label)}</b>. Choose the number of installments and the month when the FIRST installment is due.`,
         fields: [
           { type: 'number', label: 'Installments', placeholder: '# installments (1 = single)', min: 1, max: 60, value: '1' },
@@ -3233,7 +3260,7 @@ document.addEventListener('click', async (e) => {
     if (amount > 0 && m.card) {
       toast(`💳 ${esc(it.name)} → ${m.label} · ${cuotas} ${cuotas === 1 ? 'installment' : 'installments'} from ${S.plan.months[startM]}`);
     } else if (amount > 0) {
-      toast(`${m.logo} ${fmt(amount)} spent this month · available income updated`);
+      toast(`${fmt(amount)} spent this month · available income updated`);
     } else {
       toast('✓ Marked as bought — no financial amount was recorded.');
     }
@@ -3426,7 +3453,7 @@ function renderShopping() {
     } else {
       hist.innerHTML = `<details class="shop-hist"><summary>${hunterInternalIcon('receipt-text')} Purchase history (${comprados.length})</summary>` +
         comprados.map(it => {
-          const mLogo = (payMethod(it.method) || {}).logo || '';
+          const mLogo = it.method ? bankingIcon(it.method) : '';
           return `<div class="shop-hist-row">
             <span class="shop-hist-name">✓ ${esc(it.name)}</span>
             <span class="shop-hist-meta">${it.cost ? fmt(it.cost) : ''} ${mLogo} · ${it.bought_at || ''}</span>
@@ -3820,6 +3847,7 @@ function renderExpenses(i) {
   if (ms && !ms.options.length) {
     ms.innerHTML = getPayMethods().map(m => `<option value="${m.id}">${esc(m.label)}</option>`).join('');
   }
+  enhanceBankSelect(ms);
   const mesKey = S.plan.months[i];
   // gastos visibles: recurrentes (todos los meses) + los de ESTE mes
   const visibles = (S.expenses || []).filter(x => x.kind === 'monthly' || x.month === mesKey);
@@ -3836,7 +3864,7 @@ function renderExpenses(i) {
     const m = payMethod(x.method);
     return `<div class="exp-row">
       <span class="exp-name">${esc(x.name)} ${x.kind === 'monthly' ? '<small class="exp-tag">monthly</small>' : ''}</span>
-      <span class="exp-method" title="${m.label}">${m.logo} ${m.id}${m.card ? ' 💳' : ''}</span>
+      <span class="exp-method" title="${esc(m.label)}">${bankingIcon(m.id)} ${esc(m.id)}</span>
       <span class="exp-amt">${fmt(x.amount)}</span>
       <button class="del-x" data-type="expense" data-id="${x.id}">✕</button>
     </div>`;
@@ -3869,7 +3897,7 @@ $('#expenseNew').addEventListener('submit', async (e) => {
 
   // Si es tarjeta de crédito: preguntar a cuántas cuotas, y en qué mes empieza la primera
   if (m.card) {
-    const r = await modal({ icon: m.logo, title: 'Paid with ' + m.id,
+    const r = await modal({ icon: bankingIcon(m.id), title: 'Paid with ' + m.id,
       text: `This is a credit-card payment. How many installments, and which month does the FIRST one start? (Card purchases usually bill next month.)`,
       fields: [
         { type: 'number', placeholder: '# installments (1 = single)', min: 1, value: '1' },
@@ -3885,7 +3913,7 @@ $('#expenseNew').addEventListener('submit', async (e) => {
     toast(`💳 ${fmt(amount)} added to ${m.id} (${cuotas} ${cuotas === 1 ? 'installment' : 'installments'} from ${S.plan.months[startM]})`);
   } else {
     await api('/api/expense/new', { body: { name, amount, method, kind, month: kind === 'monthly' ? '' : mesKey } });
-    toast(`${m.logo} Expense logged: ${fmt(amount)}`);
+    toast(`Expense logged: ${fmt(amount)}`);
   }
   e.target.reset();
   load();
@@ -3989,13 +4017,13 @@ function renderChecklist(i, deudas) {
         <div class="box card-box-mini" title="Paid on card this month — already in your card debt">💳</div>
         <div class="cmid">
           <span class="cname">${esc(s.name)} <button class="svc-edit" data-id="${s.id}" title="Edit">${hunterInternalIcon('pencil')}</button></span>
-          <small>${monthCardMethod.logo} ${esc(monthCardMethod.label)} · on card this month <span class="oncard-tag">won't touch your salary</span></small>
+          <small>${bankingIcon(monthCardMethod.id)} ${esc(monthCardMethod.label)} · on card this month <span class="oncard-tag">won't touch your salary</span></small>
         </div>
         <span class="cval">${fmt(s.amount)}</span></div>`;
     }
     const configured = payMethod(s.method);
     const status = paid
-      ? (configured.card ? 'Paid this month' : `${configured.logo} ${esc(s.method || '')} · paid this month`)
+      ? (configured.card ? 'Paid this month' : `${bankingIcon(configured.id)} ${esc(s.method || '')} · paid this month`)
       : `Pending this month${s.payday ? ` · ${esc(s.payday)}` : ''}`;
     return `<div class="check-item ${paid ? 'paid' : ''}" data-item="${s.name}" data-mk="${mk}" data-service-id="${s.id}" data-val="${Number(s.amount)||0}" data-method="${esc(s.method || '')}">
       <div class="box">${paid ? '✓' : ''}</div>
@@ -4114,7 +4142,7 @@ document.addEventListener('click', async (e) => {
       fields: [
         { type: 'text', placeholder: 'Name', value: s.name },
         { type: 'money', placeholder: 'Amount', value: s.amount },
-        { type: 'select', value: s.method, options: getPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) },
+        { type: 'select', bankPicker: true, value: s.method, options: getPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) },
         { type: 'text', placeholder: 'Payday (e.g. 5th of each month)', value: s.payday }
       ], okText: 'Save', danger: false, extraBtn: 'Delete' });
     if (r === null) return;
@@ -4146,7 +4174,7 @@ document.addEventListener('click', async (e) => {
       fields: [
         { type: 'text', placeholder: 'Name (e.g. Spotify)' },
         { type: 'number', placeholder: 'Amount' },
-        { type: 'select', options: getPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) },
+        { type: 'select', bankPicker: true, options: getPayMethods().map(m => ({ v: m.id, t: esc(m.label) })) },
         { type: 'text', placeholder: 'Payday (e.g. 5th of each month)' }
       ], okText: 'Add service' });
     if (!r || !r[0].trim()) return;
@@ -4186,7 +4214,7 @@ document.addEventListener('click', async (e) => {
         if (c.dataset.mk > first) { toast('A recurring service can only be charged when its month arrives.', 'err'); return; }
         const options = (S.plan.months || []).map((label, i) => ({ v: monthKey(i), t: esc(label) + (monthKey(i) === first ? ' (this month)' : ' (next month)') })).filter(o => o.v === first || o.v === next);
         if (!options.length) { toast('No valid installment month in the active plan.', 'err'); return; }
-        const r = await modal({ icon: '💳', title: 'Service card payment',
+        const r = await modal({ icon: bankingIcon(svc.method), title: 'Service card payment',
           text: `<b>${esc(svc.name)}</b> · ${fmt(svc.amount)} · <b>${esc(svc.method)}</b><br>Choose when the first installment is due and how many installments to use.`,
           fields: [
             { type: 'select', label: 'First installment', options },
@@ -4458,7 +4486,7 @@ function renderMyCards() {
       <div class="hunter-card-content">
         <header class="hunter-card-head">
           <div><span class="hunter-card-kicker">HUNTER BANK CARD</span>
-            <h3>${hunterInternalIcon('credit-card')} ${esc(t.label)}</h3></div>
+            <h3>${bankingIcon(t.creditor)} ${esc(t.label)}</h3></div>
           <div class="hunter-card-actions">
             <span class="hunter-card-risk">${riskLabel}</span>
             <button class="card-cupo-edit" data-key="${esc(t.key)}" data-cupo="${cupo}" title="Set / raise the limit" aria-label="Edit ${esc(t.label)} limit">${hunterInternalIcon('pencil')}</button>
@@ -6560,6 +6588,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V220 Banking Identity: logos locales static/img/banks/*.webp con fallback SVG. Selector visual accesible conserva select nativo, IDs, eventos, reset y flujos originales de Expense Tracker, servicios y Shopping; historial y tarjetas muestran marcas sin cambiar cálculos, cuotas, rachas ni DB.
 V219 Final Visual Polish: iconos de objetivo Gym, etiqueta auto, baseline y acceso Life Pillars en SVG local; cálculos, datos, rachas y pagos intactos. Logos bancarios pendientes de recursos y selector accesible.
 V218 Hunter Visual Polish: refinamientos visuales de finanzas, Life, Gym, AI Bridge y Wishlist; llama de racha Habits vuelve a color. Wishlist admite tokens de iconos locales validados y conserva datos emoji anteriores, representados por equivalentes SVG o fallback. Sin cambiar lógica de rachas ni finanzas.
 V217 Hunter Visual Identity Full Transformation: iconos internos SVG locales monocromáticos en los componentes seleccionados de Home, Debt Boss, Habits, Goals, Life, Gym, Wishlist, Anime, Books y Achievements. Solo presentación: conservar claves, textos persistidos, checks, rachas, estados Anime, medallas, Haki, mascota y emojis personales de Wishlist. Mantener icono activo del menú dorado y compatibilidad móvil.
