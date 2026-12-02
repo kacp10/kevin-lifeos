@@ -23,7 +23,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 213  # V213 AI Training Arena
+VERSION = 214  # V214 Weekly Specialization & Hunter Trials
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -5689,6 +5689,15 @@ def english_assessment_add():
         return jsonify(error='Source and evidence are required (max 160 / 2000 characters)'), 400
     if not isinstance(skills, dict) or any(k not in ENGLISH_SKILLS or v not in ENGLISH_LEVELS for k,v in skills.items()) or not skills:
         return jsonify(error='Select at least one assessed skill with a valid CEFR level'), 400
+    trial = j.get('trial', 'general')
+    if trial not in ('general', 'mini', 'hunter', 'rank'):
+        return jsonify(error='Invalid trial type'), 400
+    if trial == 'mini' and kind != 'ai':
+        return jsonify(error='Mini Trials are formative AI practice'), 400
+    if trial in ('hunter', 'rank') and not all(k in skills for k in ENGLISH_SKILLS):
+        return jsonify(error='This trial requires all four skills'), 400
+    if trial == 'rank' and kind != 'external':
+        return jsonify(error='Rank exams require external evidence'), 400
     attempt = str(j.get('attempt_id') or '')
     if not re.fullmatch(r'[A-Za-z0-9_-]{8,80}', attempt):
         return jsonify(error='Invalid assessment identifier'), 400
@@ -5706,7 +5715,7 @@ def english_assessment_add():
         pf = {r['key']: r['value'] for r in d.execute('SELECT key,value FROM study_profile')}
         if 'english_legacy_level_v211' not in pf:
             _english_profile_put(d, 'english_legacy_level_v211', pf.get('eng_real_level',''))
-        rows.append({'id': attempt, 'date': today, 'kind': kind, 'source': source, 'evidence': evidence, 'skills': skills})
+        rows.append({'id': attempt, 'date': today, 'kind': kind, 'source': source, 'evidence': evidence, 'skills': skills, 'trial': trial})
         _english_profile_put(d, 'english_assessments_v211', json.dumps(rows, ensure_ascii=False))
         new_rank, new_demonstrated, _ = _english_mastery(d)
         if new_demonstrated is not None:
