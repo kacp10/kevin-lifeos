@@ -283,7 +283,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + e.target.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 211;
+const FRONT_V = 212;
 const V170_ACTIVITY_EFFECTIVE_DAY = '2026-08-13';
 let MES = 0;   // mes seleccionado en Inicio (0 = julio 2026)
 let ANIME_FILTRO = 'todos';
@@ -354,7 +354,55 @@ function applyLifeActivityOverride(a){
 
 // Sub-tareas del bloque de inglés (para preguntar una por una al marcar la casilla).
 // Devuelve el título del día y sus pasos: cada paso tiene .s (corto) y .how (cómo hacerlo bien).
-function pasosInglesDelDia(wd) {
+// V212 · Immersion World. All new data is isolated in study_profile keys.
+const IMMERSION_MODES={light:{label:'Light · 5–10 min',minutes:8},hunter:{label:'Hunter · 20–30 min',minutes:25},deep:{label:'Deep · 45–60 min',minutes:50}};
+const IMMERSION_ROUTES=[
+ ['Listening','Understand the World','Choose a short story, news item or video. Listen for the main idea first; replay with English captions if needed.','Retell the main idea in your own words. Save one expression if useful.'],
+ ['Shadowing','Echo Training','Understand a 15–60 second clip. Check difficult sounds or words using its transcript.','Imitate line by line, then speak along with the audio. Use one expression in your own sentence.'],
+ ['Reading','Knowledge Explorer','Read a story, book or article you enjoy. Keep reading without translating every word.','Recall the main idea or a favorite detail. Save a useful expression if you like.'],
+ ['Speaking','Think in English','Listen to or recall a familiar example, then narrate your day or thoughts aloud.','Try again more naturally; describe missing words instead of switching languages.'],
+ ['Conversation','Real Conversation','Talk with a person or AI about a subject you enjoy. Ask for clarification when needed.','Get up to three useful corrections and retry one idea in your own words.'],
+ ['Immersion','Enter the World','Enjoy a series, game, music or video in English. Use captions when helpful.','Recall a scene or idea and imitate or reuse a phrase you liked.'],
+ ['Review','Memory & Discovery','Enjoy light English content or revisit a favorite story or expression.','Recall a few useful expressions without looking, then check them.'],
+ ['Writing','English Journal','Read a short example or think about a real event. Write your thoughts in English.','Read your text aloud, improve one or two sentences and optionally ask AI for feedback.']
+];
+const IMMERSION_RESOURCES=[
+ ['news','News in Levels','Listening,Reading','https://www.newsinlevels.com/'],['lucy','English with Lucy','Listening,Shadowing,Review','https://englishwithlucy.com/'],['easy','Easy English','Listening,Shadowing,Conversation','https://www.easyenglish.video/'],['youglish','YouGlish','Shadowing,Speaking','https://youglish.com/'],['sesame','Sesame','Conversation,Listening','https://www.sesame.com/'],['sounter','Sounter','Listening,Immersion,Shadowing','https://sounter.com/'],['pacho','Francisco Ochoa Inglés Fácil','Review,Writing','https://www.pacho8a.com/'],['miguel','Soy Miguel Idiomas','Listening,Reading,Review','https://www.youtube.com/@soymiguelidiomas'],['chatgpt','ChatGPT','Conversation,Speaking,Writing,Review','https://chatgpt.com/'],['stimuler','Stimuler','Speaking,Conversation','https://stimuler.tech/'],['youtube','YouTube','Listening,Immersion,Shadowing','https://www.youtube.com/'],['series','Series / films','Immersion,Listening',''],['games','Games','Immersion,Reading',''],['podcast','Podcasts / audiobooks','Listening,Immersion',''],['book','Physical or digital book','Reading',''],['self','Self-talk','Speaking','']
+].map(([id,name,skills,url])=>({id,name,skills,url}));
+function immersionRead(key,fallback){try{return JSON.parse(S.profile?.[key]||'null')??fallback;}catch(_){return fallback;}}
+async function immersionWrite(key,data){const value=JSON.stringify(data);await api('/api/profile',{body:{key,value}});S.profile=S.profile||{};S.profile[key]=value;}
+function immersionDayKey(day){return 'english_immersion_day_v212_'+day;}
+function immersionDay(day){const p=immersionRead(immersionDayKey(day),null);return p&&IMMERSION_MODES[p.mode]&&IMMERSION_ROUTES.some(r=>r[0]===p.route)?p:null;}
+function immersionLocked(day){return (S.rdone||[]).some(x=>x===`${day}|ingles`||x.startsWith(`${day}|ingles#`));}
+function immersionPlan(p){const r=IMMERSION_ROUTES.find(x=>x[0]===p.route);const m=IMMERSION_MODES[p.mode];return {titulo:r[0]+' · '+r[1],pasos:[{s:'Explore · '+m.label,how:r[2]},{s:'Make it yours',how:r[3]},...(p.mode==='light'?[]:[{s:'Apply and reflect',how:p.mode==='deep'?'Explore a second example or have a longer conversation; compare your understanding and note a useful discovery.':'Spend a few minutes speaking, writing or recalling an idea without looking. Stop when satisfied.'}]) ]};}
+function immersionLibrary(){const rows=immersionRead('english_immersion_library_v212',[]);return Array.isArray(rows)?rows:[];}
+function immersionSafeUrl(s){try{const u=new URL(s);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch(_){return '';}}
+function immersionResources(){return [...IMMERSION_RESOURCES,...languageSourceRows().map(x=>({id:'lesson:'+x.id,name:[x.book,x.unit,x.topic].filter(Boolean).join(' · '),skills:'Reading,Review,Writing',url:'',position:x.pages||''})),...immersionLibrary()];}
+function immersionResource(id){return immersionResources().find(x=>x.id===id);}
+function immersionLink(r){const url=immersionSafeUrl(r?.url);return url?`<a class="eng-test-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(r.name)}</b><small>${esc(r.skills||'Open resource')}</small></a>`:'';}
+function immersionLessonContext(day){const p=immersionDay(day);const cfg=languageHunterProfile();if(!p)return cfg;const l=p.log||{};const lesson=String(l.resource||'').startsWith('lesson:')?languageSourceRows().find(x=>'lesson:'+x.id===l.resource):null;return {id:l.resource||'immersion:'+day,book:l.resource_name||immersionResource(l.resource)?.name||'Free exploration',level:lesson?.level||'',unit:lesson?.unit||'',pages:l.position||lesson?.pages||'',topic:l.title||lesson?.topic||'',grammar:lesson?.grammar||''};}
+function immersionRecommendation(route){return immersionResources().filter(x=>String(x.skills||'').split(',').includes(route));}
+async function chooseImmersionDay(day,wd){
+ const old=immersionDay(day);if(immersionLocked(day))return old;
+ const r=await modal({icon:'◇',title:'Choose your English adventure',text:'Choose something you enjoy. Every mode counts as one training day; none grants CEFR mastery. Your choice stays fixed once you save a mission step.',fields:[{type:'select',label:'Training mode',value:old?.mode||'hunter',options:Object.entries(IMMERSION_MODES).map(([v,m])=>({v,t:m.label}))},{type:'select',label:'Adventure',value:old?.route||IMMERSION_ROUTES[wd]?.[0]||'Listening',options:IMMERSION_ROUTES.map(x=>({v:x[0],t:x[1]+' · '+x[0]}))}],okText:'Choose adventure',cancelText:'Cancel'});
+ if(!r)return old;
+ const p={...old,mode:r[0],route:r[1]};if(!IMMERSION_MODES[p.mode]||!IMMERSION_ROUTES.some(x=>x[0]===p.route))return old;
+ await immersionWrite(immersionDayKey(day),p);return p;
+}
+async function editImmersionLog(day){const p=immersionDay(day);if(!p)return;const old=p.log||{};const resources=immersionResources();const recommended=immersionRecommendation(p.route);const sorted=[...recommended,...resources.filter(x=>!recommended.includes(x))];
+ const r=await modal({icon:'◇',title:'Immersion field log',text:'Optional: save what you enjoyed and where to continue. Your resource is not a test result. '+recommended.filter(x=>x.url).slice(0,4).map(immersionLink).join(''),fields:[{type:'select',label:'Resource',value:old.resource||'',options:[{v:'',t:'No resource selected'},...sorted.map(x=>({v:esc(x.id),t:esc(x.name)}))]},{type:'text',label:'Title / topic',value:old.title||''},{type:'text',label:'Link to specific content (optional)',value:old.url||''},{type:'text',label:'Resume at (page, chapter, timestamp)',value:old.position||''},{type:'select',label:'Understanding (self-report)',value:old.understanding||'',options:['','Main idea difficult','Some main ideas','Most main ideas','Comfortable'].map(v=>({v,t:v||'Not recorded'}))},{type:'number',label:'Actual minutes (optional)',min:0,max:300,value:old.minutes??''},{type:'textarea',label:'Favorite expression / discovery',rows:2,value:old.note||''}],okText:'Save field log',cancelText:'Cancel'});
+ if(!r)return;const url=String(r[2]||'').trim();if(url&&!immersionSafeUrl(url)){toast('Use a valid http or https link.','warn');return;}
+ const minutes=r[5]===''||r[5]==null?null:Number(r[5]);if(minutes!==null&&(!Number.isFinite(minutes)||minutes<0||minutes>300)){toast('Enter minutes between 0 and 300.','warn');return;}
+ await immersionWrite(immersionDayKey(day),{...p,log:{resource:r[0],resource_name:immersionResource(r[0])?.name||'',title:String(r[1]||'').trim(),url,position:String(r[3]||'').trim(),understanding:r[4],minutes,note:String(r[6]||'').trim()}});toast('Immersion log saved.');}
+async function editImmersionResource(existing=null,book=false){const old=existing||{};const r=await modal({icon:'◇',title:book?'Hunter Bookshelf': 'Personal resource',text:'Save your own content or reading progress. This library is independent of Wishlist and finances.',fields:[{type:'text',label:book?'Book title':'Resource name',value:old.name||''},{type:'text',label:'Link (optional)',value:old.url||''},{type:'select',label:'Main practice',value:old.skills||(book?'Reading':'Listening'),options:IMMERSION_ROUTES.map(x=>({v:x[0],t:x[0]}))},{type:'text',label:'Continue at / author / notes',value:old.position||''},{type:'select',label:'Status',value:old.status||'Planned',options:['Planned','In progress','Finished','Favorite'].map(v=>({v,t:v}))}],okText:'Save resource',cancelText:'Cancel'});if(!r)return;const name=String(r[0]||'').trim(),url=String(r[1]||'').trim();if(!name||url&&!immersionSafeUrl(url)){toast('Enter a name and a valid optional link.','warn');return;}
+ const rows=immersionLibrary();const row={id:old.id||'imm-'+Date.now()+'-'+Math.random().toString(36).slice(2),name,url,skills:r[2],position:String(r[3]||'').trim(),status:r[4],book:old.book??book};const i=rows.findIndex(x=>x.id===row.id);if(i<0)rows.push(row);else rows[i]=row;await immersionWrite('english_immersion_library_v212',rows);toast('Resource saved.');}
+async function openImmersionHub(books=false){const rows=immersionLibrary().filter(x=>!books||x.book);const built=books?[]:IMMERSION_RESOURCES;const options=[{v:'new',t:books?'Add book':'Add personal resource'},...rows.map(x=>({v:esc(x.id),t:esc(x.name+' · '+(x.status||''))}))];const r=await modal({icon:'◇',title:books?'Hunter Bookshelf':'Immersion Hub',text:(books?'Read for pleasure. Keep your next page or chapter here.':'Choose a resource that makes English part of your life.')+'<div class="eng-test-links">'+built.map(immersionLink).join('')+'</div>'+rows.map(x=>`<div class="eng-last"><b>${esc(x.name)}</b> · ${esc(x.status||'')}<br>${esc(x.position||'')}${immersionLink(x)}</div>`).join(''),fields:[{type:'select',label:'Manage library',options}],okText:'Open / add',cancelText:'Close'});if(!r)return;await editImmersionResource(rows.find(x=>x.id===r[0])||null,books);renderEnglish();}
+async function openShadowingLab(){await modal({icon:'◇',title:'Shadowing Lab · Echo Training',text:'<b>1. Listen</b> · Choose a 15–60 second clip and understand its meaning.<br><br><b>2. Decode</b> · Check the transcript and difficult sounds.<br><br><b>3. Imitate</b> · Pause and repeat each line, copying rhythm.<br><br><b>4. Shadow</b> · Speak almost simultaneously with the audio.<br><br><b>5. Transfer</b> · Say something new with one expression. Optionally record yourself on your device and compare. No automatic pronunciation score.<div class="eng-test-links">'+immersionRecommendation('Shadowing').filter(x=>x.url).map(immersionLink).join('')+'</div>',fields:[],okText:'Ready',cancelText:'Close'});}
+function immersionHistoryHtml(){return Object.keys(S.profile||{}).filter(k=>/^english_immersion_day_v212_\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse().map(k=>{const day=k.slice(-10),p=immersionDay(day);if(!p)return '';const l=p.log||{};const r=immersionResource(l.resource);return `<div class="eng-last"><b>${esc(day)} · ${esc(p.route)}</b> · ${esc(l.resource_name||r?.name||'Free exploration')}<br>${esc(l.title||'')} ${esc(l.position||'')}<br>${l.minutes==null?'':esc(l.minutes)+' min · '}${esc(l.understanding||'')}<br>${esc(l.note||'')}${immersionLink({name:'Resume content',url:l.url||r?.url})}<button class="btn-ghost" data-immersion-edit-day="${esc(day)}">Edit field log</button></div>`;}).join('')||'<p class="hint">No immersion field logs yet.</p>';}
+function immersionPanelHtml(){return `<div class="eng-command-card"><div class="eng-command-head"><div><span class="eng-command-kicker">IMMERSION WORLD</span><h3>Explore English you love</h3></div></div><p class="hint">Understand first, imitate naturally, express yourself. Choose your adventure in the Life English mission.</p><div class="eng-actions"><button class="btn-ghost" id="immersionHubBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/></svg> Immersion Hub</button><button class="btn-ghost" id="immersionBooksBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M12 5v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v14c-4-1-6 0-9 2-3-2-5-3-9-2z"/></svg> Bookshelf</button><button class="btn-ghost" id="immersionShadowBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4"/></svg> Shadowing Lab</button><button class="btn-ghost" id="immersionLessonsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle"><path d="M5 3h14v18H5zM8 8h8M8 12h8"/></svg> Study lessons</button></div><details class="eng-insights"><summary>Immersion journal</summary>${immersionHistoryHtml()}</details></div>`;}
+
+function pasosInglesDelDia(wd, day = hoyLocal()) {
+  const chosen=immersionDay(day); if(chosen)return immersionPlan(chosen);
   const plan = INGLES_PLAN[wd] || INGLES_PLAN[0];
   return { titulo: plan.title, pasos: plan.steps };
 }
@@ -969,23 +1017,26 @@ async function configureLanguageHunterSource(force = false) {
 }
 
 
-function languageTutorPrompt(wd, minutes = 25) {
-  const cfg = languageHunterProfile();
+function languageTutorPrompt(wd, minutes = 25, day = hoyLocal()) {
+  const immersion=immersionDay(day); if(immersion)minutes=IMMERSION_MODES[immersion.mode].minutes;
+  const log=immersion?.log||{};
+  const immersionContext=immersion?`\nIMMERSION WORLD\nResource: ${log.resource_name||immersionResource(log.resource)?.name||"Free exploration"}\nContent: ${log.title||"Learner chooses"}\nPosition: ${log.position||"Not specified"}\nUnderstanding: ${log.understanding||"Not recorded"}\nDiscovery: ${log.note||"None"}\nDo not claim to have accessed the material; ask me to describe or provide an excerpt. Prioritize comprehension, then imitation and natural expression. Adapt to the chosen time; keep corrections to three priorities.\n`:"";
+  const cfg = immersionLessonContext(day);
   const pf = S.profile || {};
   const mastery=englishMasteryState();
   const target=mastery.target;
   const verified=mastery.level+(mastery.best===null?' (provisional)':' (external result, self-reported)');
-  const { titulo, pasos } = pasosInglesDelDia(wd);
+  const { titulo, pasos } = pasosInglesDelDia(wd,day);
   const learning = languageLearningContext();
   const errorText = learning.errors.length ? learning.errors.map((x,i)=>`${i+1}. ${x.wrong} → ${x.correct}${x.rule ? ` (${x.rule})` : ''}`).join('\n') : 'No recurring errors saved yet.';
   const phraseText = learning.phrases.length ? learning.phrases.map((x,i)=>`${i+1}. ${x.phrase}${x.example ? ` — ${x.example}` : ''}`).join('\n') : 'No useful phrases saved yet.';
   const wordText = learning.words.length ? learning.words.map((x,i)=>`${i+1}. ${x.word||x.correct}${x.wrong ? ` (previous error: ${x.wrong})` : ''}`).join('\n') : 'No priority words due today.';
   const previous = languageSessions().slice(-1)[0] || {};
-  return `You are my Language Hunter English tutor.\n\nTODAY\nDay: ${DIAS[wd]}\nMission: ${titulo}\nRecorded level: ${verified}\nCurrent target: ${target}\nAvailable time: ${minutes} minutes\n\nSTUDY LESSON\nBook: ${cfg.book || 'Not specified'}\nBook level: ${cfg.level || 'Not specified'}\nUnit: ${cfg.unit || 'Not specified'}\nPages: ${cfg.pages || 'Not specified'}\nTopics: ${cfg.topic || 'Not specified'}\nGrammar focuses: ${cfg.grammar || 'Not specified'}\n\nMISSION STEPS\n${pasos.map((p,i)=>`${i+1}. ${p.s}: ${p.how}`).join('\n')}\n\nRECURRING ERRORS TO RETRAIN\n${errorText}\n\nUSEFUL PHRASES TO REUSE\n${phraseText}\n\nWORDS TO RETRAIN\n${wordText}\n\nPREVIOUS SESSION\nMain issue: ${previous.issue || 'No previous issue logged'}\nHomework: ${previous.homework || 'No pending homework'}\n\nRULES\nSpeak mainly in English. Ask one question at a time. Start with a short comprehensible example or question; check understanding before asking me to produce English. Encourage natural expression and avoid interrupting for every small mistake. Correct the most important errors, ask me to retry the corrected form, deliberately reuse the saved phrases, and finish with the exact LANGUAGE HUNTER SESSION REPORT plus a compact APP LOG line.\n\nFor the final report, prefer these machine-readable section names: MAIN ISSUE, CORRECTIONS, USEFUL PHRASES, NEW WORDS FOR WORD HUNTER, HOMEWORK and APP LOG. Put each correction on its own line as wrong → correct. Under NEW WORDS FOR WORD HUNTER, add only isolated English words the learner did not know, could not recall, mistranslated or used incorrectly. Do not put full sentences there. Use one line per word in this exact format:\nword | Spanish meaning | one natural A2-B1 example\nIf a section has no items, write: None. The app accepts minor formatting variations, but keep these headings whenever possible.`;
+  return `You are my Language Hunter English tutor.\n\nTODAY\nDay: ${DIAS[wd]}\nMission: ${titulo}\nRecorded level: ${verified}\nCurrent target: ${target}\nAvailable time: ${minutes} minutes${immersionContext}\n\nSTUDY LESSON\nBook: ${cfg.book || 'Not specified'}\nBook level: ${cfg.level || 'Not specified'}\nUnit: ${cfg.unit || 'Not specified'}\nPages: ${cfg.pages || 'Not specified'}\nTopics: ${cfg.topic || 'Not specified'}\nGrammar focuses: ${cfg.grammar || 'Not specified'}\n\nMISSION STEPS\n${pasos.map((p,i)=>`${i+1}. ${p.s}: ${p.how}`).join('\n')}\n\nRECURRING ERRORS TO RETRAIN\n${errorText}\n\nUSEFUL PHRASES TO REUSE\n${phraseText}\n\nWORDS TO RETRAIN\n${wordText}\n\nPREVIOUS SESSION\nMain issue: ${previous.issue || 'No previous issue logged'}\nHomework: ${previous.homework || 'No pending homework'}\n\nRULES\nSpeak mainly in English. Ask one question at a time. Start with a short comprehensible example or question; check understanding before asking me to produce English. Encourage natural expression and avoid interrupting for every small mistake. Correct the most important errors, ask me to retry the corrected form, deliberately reuse the saved phrases, and finish with the exact LANGUAGE HUNTER SESSION REPORT plus a compact APP LOG line.\n\nFor the final report, prefer these machine-readable section names: MAIN ISSUE, CORRECTIONS, USEFUL PHRASES, NEW WORDS FOR WORD HUNTER, HOMEWORK and APP LOG. Put each correction on its own line as wrong → correct. Under NEW WORDS FOR WORD HUNTER, add only isolated English words the learner did not know, could not recall, mistranslated or used incorrectly. Do not put full sentences there. Use one line per word in this exact format:\nword | Spanish meaning | one natural A2-B1 example\nIf a section has no items, write: None. The app accepts minor formatting variations, but keep these headings whenever possible.`;
 }
 
-function copyLanguageTutorPrompt(wd) {
-  const text = languageTutorPrompt(wd);
+function copyLanguageTutorPrompt(wd, day = hoyLocal()) {
+  const text = languageTutorPrompt(wd,25,day);
   if (navigator.clipboard?.writeText) {
     return navigator.clipboard.writeText(text).then(()=>toast('Tutor prompt copied. Open your Language Hunter chat.'));
   }
@@ -1003,7 +1054,7 @@ function languageSessions() {
 }
 
 async function persistLanguageSessions(rows) {
-  const value = JSON.stringify((Array.isArray(rows) ? rows : []).slice(-120));
+  const value = JSON.stringify(Array.isArray(rows) ? rows : []);
   await api('/api/profile', { body:{ key:'language_sessions_v1', value } });
   S.profile = S.profile || {};
   S.profile.language_sessions_v1 = value;
@@ -1101,7 +1152,7 @@ function parseTutorReport(raw) {
   };
 }
 
-async function importLanguageTutorReport(wd) {
+async function importLanguageTutorReport(wd, day = hoyLocal()) {
   const pasted = await modal({
     icon:'↳', title:'Import AI session result',
     text:'After finishing with your AI tutor, paste its complete LANGUAGE HUNTER SESSION REPORT here. The app previews it, then saves corrections, useful phrases, isolated new words and homework. New isolated words go directly to Word Hunter.',
@@ -1114,10 +1165,10 @@ async function importLanguageTutorReport(wd) {
     toast('The report format could not be recognized. Paste the full report.', 'warn');
     return false;
   }
-  const cfg = languageHunterProfile();
+  const cfg = immersionLessonContext(day);
   const validErrors = parsed.corrections.filter(x=>x.wrong && x.correct);
   const preview = `<div class="language-import-preview">
-    <div><small>SESSION</small><b>${esc(parsed.skill || pasosInglesDelDia(wd).titulo)}</b><span>${parsed.minutes || 0} min · ${esc(parsed.difficulty)}</span></div>
+    <div><small>SESSION</small><b>${esc(parsed.skill || pasosInglesDelDia(wd,day).titulo)}</b><span>${parsed.minutes || 0} min · ${esc(parsed.difficulty)}</span></div>
     <div><small>MAIN ISSUE</small><b>${esc(parsed.weakness || parsed.recurring || 'Not detected')}</b></div>
     <div><small>DETECTED</small><b>${validErrors.length} corrections · ${parsed.phrases.length} phrases · ${parsed.words.length} words</b><span>${parsed.homework ? 'Homework included' : 'No homework detected'}</span></div>
   </div>`;
@@ -1134,7 +1185,7 @@ async function importLanguageTutorReport(wd) {
   const rows = languageSessions();
   rows.push({
     date:parsed.date || hoyLocal(), day:parsed.day || DIAS[wd],
-    skill:parsed.skill || pasosInglesDelDia(wd).titulo, source_id:cfg.id || '', book:cfg.book,
+    skill:parsed.skill || pasosInglesDelDia(wd,day).titulo, source_id:cfg.id || '', book:cfg.book,
     unit:cfg.unit, pages:cfg.pages, topic:parsed.topic || cfg.topic,
     grammar:cfg.grammar, minutes:+reviewed[0] || 0,
     difficulty:reviewed[1] || 'Appropriate', issue:String(reviewed[2] || '').trim(),
@@ -1179,15 +1230,16 @@ function openLanguageSessionHistory() {
   document.body.appendChild(back);document.body.classList.add('modal-open');requestAnimationFrame(()=>back.classList.add('show'));back.querySelector('.language-mission-close').onclick=close;back.onclick=e=>{if(e.target===back)e.preventDefault();};
 }
 
-async function saveLanguageSessionReport(wd) {
-  const cfg = languageHunterProfile();
+async function saveLanguageSessionReport(wd, day = hoyLocal()) {
+  const immersion=immersionDay(day);
+  const cfg = immersionLessonContext(day);
   const importedToday = languageSessions().some(x => x.imported && x.date === hoyLocal() && (!x.source_id || x.source_id === cfg.id));
   if (importedToday) { toast('AI session result already saved. No duplicate manual report was created.'); return; }
   const r = await modal({
     icon:'📝', title:'Mission report',
     text:'Optional. The official English check is already safe; skipping this report will not affect Life, Habits, Goals or your streak.',
     fields:[
-      {type:'number',label:'Minutes practiced',min:0,max:300,placeholder:'25'},
+      {type:'number',label:'Minutes practiced',min:0,max:300,value:immersion?.log?.minutes??'',placeholder:'25'},
       {type:'select',label:'Difficulty',options:[{v:'Appropriate',t:'Appropriate'},{v:'Easy',t:'Easy'},{v:'Hard',t:'Hard'}]},
       {type:'text',label:'Main issue',placeholder:'Irregular verbs'},
       {type:'number',label:'New useful phrases',min:0,max:50,placeholder:'3'},
@@ -1196,25 +1248,27 @@ async function saveLanguageSessionReport(wd) {
   });
   if (!r) return;
   let sessions=languageSessions();
-  sessions.push({date:hoyLocal(),day:DIAS[wd],skill:(pasosInglesDelDia(wd).titulo||''),source_id:cfg.id||'',book:cfg.book,unit:cfg.unit,pages:cfg.pages,topic:cfg.topic,grammar:cfg.grammar,minutes:+r[0]||0,difficulty:r[1]||'Appropriate',issue:String(r[2]||'').trim(),phrases:+r[3]||0,log:String(r[4]||'').trim()});
+  sessions.push({date:hoyLocal(),day:DIAS[wd],skill:(pasosInglesDelDia(wd,day).titulo||''),source_id:cfg.id||'',book:cfg.book,unit:cfg.unit,pages:cfg.pages,topic:cfg.topic,grammar:cfg.grammar,minutes:+r[0]||0,difficulty:r[1]||'Appropriate',issue:String(r[2]||'').trim(),phrases:+r[3]||0,log:String(r[4]||'').trim()});
   await persistLanguageSessions(sessions);
   toast('📝 Mission report saved.');
 }
 
 function openLanguageMissionModal(day, wd) {
-  return new Promise(async resolve => {
-    const configured = await configureLanguageHunterSource(false);
-    if (!configured) { resolve(false); return; }
+  return new Promise(resolve => { (async()=>{
+    let chosen=immersionDay(day);
+    // Never reinterpret historical or partially completed legacy steps.
+    if(!chosen && day===hoyLocal() && !immersionLocked(day)) { chosen=await chooseImmersionDay(day,wd); if(!chosen){resolve(false);return;} }
+    if(!chosen){const configured=await configureLanguageHunterSource(false);if(!configured){resolve(false);return;}}
     const cfg = languageHunterProfile();
-    const { titulo, pasos } = pasosInglesDelDia(wd);
+    const { titulo, pasos } = pasosInglesDelDia(wd,day);
     const done = new Set(S.rdone || []);
     const previousFocus=document.activeElement;
     const back=document.createElement('div'); back.className='modal-back language-mission-back';
     const stepRows=pasos.map((p,k)=>`<label class="language-mission-step ${done.has(`${day}|ingles#${k}`)?'done':''}"><input type="checkbox" data-lang-step="${k}" ${done.has(`${day}|ingles#${k}`)?'checked':''}><span class="language-step-number">${String(k+1).padStart(2,'0')}</span><span><b>${esc(p.s)}</b><small>${esc(p.how)}</small></span></label>`).join('');
     back.innerHTML=`<div class="modal-card language-mission-card">
       <div class="language-mission-top"><div><span>LANGUAGE HUNTER · ${esc(DIAS[wd].toUpperCase())}</span><h3>${esc(titulo)}</h3></div><button type="button" class="language-mission-close" aria-label="Close">✕</button></div>
-      <div class="language-source-strip"><div><small>ACTIVE LESSON · ${cfg.sourceCount} SAVED</small><b>${esc(cfg.book)}${cfg.level?' · '+esc(cfg.level):''}</b><span>${esc(cfg.unit||'No unit')}${cfg.pages?' · pages '+esc(cfg.pages):''}</span></div><button type="button" data-language-edit-source>Edit</button></div>
-      <div class="language-topic-line"><span>${esc(cfg.topic)}</span>${cfg.grammar?`<b>${esc(cfg.grammar)}</b>`:''}</div>
+      ${chosen?`<div class="language-source-strip"><div><small>IMMERSION WORLD · ${esc(IMMERSION_MODES[chosen.mode].label)}</small><b>${esc(immersionResource(chosen.log?.resource)?.name||"Free exploration")}</b><span>${esc(chosen.log?.title||"Choose your own content")}</span></div><button type="button" data-immersion-log>Field log</button></div><div class="language-notebook-toolbar"><button type="button" data-immersion-hub>Resources</button><button type="button" data-immersion-change ${immersionLocked(day)?"disabled":""}>Change adventure</button><button type="button" data-immersion-shadow>Shadowing</button></div>`:`<div class="language-source-strip"><div><small>ACTIVE LESSON · ${cfg.sourceCount} SAVED</small><b>${esc(cfg.book)}${cfg.level?' · '+esc(cfg.level):''}</b><span>${esc(cfg.unit||'No unit')}${cfg.pages?' · pages '+esc(cfg.pages):''}</span></div><button type="button" data-language-edit-source>Edit</button></div>
+      <div class="language-topic-line"><span>${esc(cfg.topic)}</span>${cfg.grammar?`<b>${esc(cfg.grammar)}</b>`:''}</div>`}
       <div class="language-mission-steps">${stepRows}</div>
       <div class="language-notebook-toolbar language-notebook-toolbar-three"><button type="button" data-language-errors>✎ Errors <b>${languageErrors().filter(x=>x.status!=='Mastered').length}</b></button><button type="button" data-language-phrases>◆ Phrases <b>${languagePhrases().length}</b></button><button type="button" data-language-history>▤ Sessions <b>${languageSessions().length}</b></button></div>
       <div class="language-mission-actions language-mission-actions-v123"><button type="button" class="btn-ghost" data-language-ai>Copy AI tutor prompt</button><button type="button" class="btn-ghost" data-language-import>Import AI session result</button><button type="button" class="m-ok language-complete" disabled>Complete mission ✓</button></div>
@@ -1222,19 +1276,25 @@ function openLanguageMissionModal(day, wd) {
     </div>`;
     document.body.appendChild(back); document.body.classList.add('modal-open'); requestAnimationFrame(()=>back.classList.add('show'));
     let busy=false, closed=false;
-    const refresh=()=>{ const boxes=[...back.querySelectorAll('[data-lang-step]')]; boxes.forEach(x=>x.closest('.language-mission-step').classList.toggle('done',x.checked)); back.querySelector('.language-complete').disabled=!boxes.every(x=>x.checked); };
+    const refresh=()=>{ const boxes=[...back.querySelectorAll('[data-lang-step]')]; boxes.forEach(x=>x.closest('.language-mission-step').classList.toggle('done',x.checked)); back.querySelector('.language-complete').disabled=busy||!boxes.every(x=>x.checked);const change=back.querySelector('[data-immersion-change]');if(change)change.disabled=busy||immersionLocked(day); };
     refresh();
     const close=(val)=>{ if(closed)return; closed=true; back.classList.remove('show'); setTimeout(()=>{back.remove();if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-open');previousFocus?.focus?.();},280);resolve(val); };
-    back.querySelector('.language-mission-close').onclick=()=>close(false);
+    back.querySelector('.language-mission-close').onclick=()=>{if(!busy)close(false);};
     back.onclick=e=>{if(e.target===back)e.preventDefault();};
-    back.querySelector('[data-language-ai]').onclick=()=>copyLanguageTutorPrompt(wd);
+    back.querySelector('[data-language-ai]').onclick=()=>copyLanguageTutorPrompt(wd,day);
     back.querySelector('[data-language-errors]').onclick=()=>openLanguageNotebook('errors');
     back.querySelector('[data-language-phrases]').onclick=()=>openLanguageNotebook('phrases');
     back.querySelector('[data-language-history]').onclick=()=>openLanguageSessionHistory();
-    back.querySelector('[data-language-import]').onclick=()=>importLanguageTutorReport(wd);
-    back.querySelector('[data-language-edit-source]').onclick=async()=>{ const ok=await configureLanguageHunterSource(true); if(ok){ close(false); toast('Source updated. Open the mission again.'); } };
+    back.querySelector('[data-language-import]').onclick=()=>importLanguageTutorReport(wd,day);
+    const sourceEdit=back.querySelector('[data-language-edit-source]');if(sourceEdit)sourceEdit.onclick=async()=>{ const ok=await configureLanguageHunterSource(true); if(ok){ close(false); toast('Source updated. Open the mission again.'); } };
+    if(chosen){
+      back.querySelector('[data-immersion-log]').onclick=async()=>{if(busy)return;try{await editImmersionLog(day);const log=immersionDay(day)?.log||{};const strip=back.querySelector('.language-source-strip');strip.querySelector('b').textContent=immersionResource(log.resource)?.name||'Free exploration';strip.querySelector('span').textContent=log.title||'Choose your own content';}catch(e){toast(e.message||'Could not save field log','err');}};
+      back.querySelector('[data-immersion-hub]').onclick=()=>openImmersionHub().catch(e=>toast(e.message||'Could not open resources','err'));
+      back.querySelector('[data-immersion-shadow]').onclick=openShadowingLab;
+      back.querySelector('[data-immersion-change]').onclick=async()=>{if(busy||immersionLocked(day))return;try{const next=await chooseImmersionDay(day,wd);if(next){close(false);toast('Adventure saved. Open English again.');}}catch(e){toast(e.message||'Could not save adventure','err');}};
+    }
     back.querySelectorAll('[data-lang-step]').forEach(box=>box.onchange=async()=>{
-      if(busy){box.checked=!box.checked;return;} busy=true; box.disabled=true;
+      if(busy){box.checked=!box.checked;return;} busy=true; box.disabled=true;refresh();
       try{
         const k=+box.dataset.langStep; const marker=`${day}|ingles#${k}`;
         await api('/api/routine',{body:{day,activity:`ingles#${k}`}});
@@ -1242,10 +1302,10 @@ function openLanguageMissionModal(day, wd) {
         if(box.checked){if(!S.rdone.includes(marker))S.rdone.push(marker);}else{S.rdone=S.rdone.filter(x=>x!==marker);}
         refresh();
       }catch(err){box.checked=!box.checked;toast('The step could not be saved. Try again.');refresh();}
-      finally{box.disabled=false;busy=false;}
+      finally{box.disabled=false;busy=false;refresh();}
     });
-    back.querySelector('.language-complete').onclick=()=>close(true);
-  });
+    back.querySelector('.language-complete').onclick=()=>{if(!busy)close(true);};
+  })().catch(err=>{toast(err?.message||'Could not open English mission','err');resolve(false);}); });
 }
 
 const ENGLISH_TASKS = [
@@ -6434,6 +6494,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V212 Immersion World: English permite elegir aventura e intensidad por fecha, con selección persistente y bloqueada mientras existan checks parciales. Las misiones históricas y parciales legacy conservan sus pasos originales. Immersion Hub, Bookshelf, Shadowing Lab y field logs son datos separados en study_profile; no alteran CEFR, rachas, REST, Recovery ni finanzas. El tutor usa el contexto de la aventura; el registro de recursos es opcional y no certifica dominio.
 V211 English Real Mastery: la disciplina y las rachas de inglés se conservan sin escrituras ni reinicios. Career y Learn English usan niveles CEFR 0/25/50/75/100; el nivel legacy es provisional y no permite conquista C1. Una evaluación externa registrada con las cuatro habilidades determina el nivel por la menor de ellas; se conserva el máximo demostrado y el historial, y las evaluaciones parciales o IA son formativas. Se reabre la conquista errónea sin tocar rangos Pirate ya reclamados. El asesor recuerda Hunter Trial cada 30 días de práctica desde la última evaluación completa.
 V210 Service Card Installments: al confirmar un servicio con tarjeta de crédito, solicitar primera cuota (mes calendario actual o siguiente dentro del plan) y 1–60 cuotas en un modal; cancelar no escribe datos. El mes del servicio sigue siendo source_month y el historial registra el importe completo, mientras compras.start y compras.cuotas controlan la deuda. Editar el servicio no reinicia las cuotas existentes. Crear y retirar explícitamente evita invertir el check al repetir una solicitud; se mantiene la protección de meses cerrados y pagos asignados. Efectivo y débito conservan su flujo. Los timeouts API conservan aviso y diagnóstico sin reintentar mutaciones automáticamente.
 
@@ -7402,7 +7463,7 @@ function renderEnglish() {
   const lastDate = pf.eng_real_date || '';
   let languageSessions = [];
   try { languageSessions = JSON.parse(pf.language_sessions_v1 || '[]'); } catch (_) {}
-  const skillNames = ['Speaking','Listening','Reading','Writing','Conversation','Immersion'];
+  const skillNames = ['Speaking','Listening','Reading','Writing','Conversation','Immersion','Shadowing','Review'];
   const skillStats = Object.fromEntries(skillNames.map(k => [k,{sessions:0,minutes:0}]));
   languageSessions.forEach(x => { const key=skillNames.find(k=>String(x.skill||'').toLowerCase().includes(k.toLowerCase())); if(key){skillStats[key].sessions++;skillStats[key].minutes+=Number(x.minutes)||0;} });
   const totalMinutes = languageSessions.reduce((n,x)=>n+(Number(x.minutes)||0),0);
@@ -7434,12 +7495,7 @@ function renderEnglish() {
       <div><span>WORD HUNTER</span><b>${wordHunterCounts().due} due today</b><small>${wordHunterCounts().learning} learning · ${wordHunterCounts().mastered} mastered</small></div>
       <div class="word-hunter-summary-actions"><button id="wordHunterReview">Review</button><button id="wordHunterAdd" title="Add word">＋</button><button id="wordHunterLibrary" title="Open library">Library</button><button id="wordHunterHelp" class="word-hunter-help" title="How Word Hunter works">?</button></div>
     </div>
-    <div class="eng-blocks eng-blocks-compact">
-      <div class="eng-block">🗣 <b>Speak</b><span>Mon & Fri</span></div>
-      <div class="eng-block">🎧 <b>Listen</b><span>Tue & Sat</span></div>
-      <div class="eng-block">📖 <b>Read</b><span>Wed</span></div>
-      <div class="eng-block">✍️ <b>Write</b><span>Thu</span></div>
-    </div>
+    ${immersionPanelHtml()}
     <details class="eng-test eng-test-compact">
       <summary><span>◇ Hunter assessments</span>${lastLevel ? `<small>Legacy: ${esc(lastLevel)}${lastPct ? ` · ${esc(lastPct)}%` : ''}</small>` : '<small>Verify your real CEFR level</small>'}</summary>
       <p class="hint">Check which skills your test actually covers. Partial tests and AI estimates do not advance the mastery route.</p>
@@ -7460,6 +7516,9 @@ function renderEnglish() {
 
 document.addEventListener('click', async (e) => {
 
+  const immersionEdit=e.target.closest('[data-immersion-edit-day]');if(immersionEdit){try{await editImmersionLog(immersionEdit.dataset.immersionEditDay);renderEnglish();}catch(err){toast(err?.message||'Could not save field log','err');}return;}
+  const immersionBtn=e.target.closest('#immersionHubBtn,#immersionBooksBtn,#immersionShadowBtn,#immersionLessonsBtn');
+  if (immersionBtn) {try{if(immersionBtn.id==='immersionShadowBtn')await openShadowingLab();else if(immersionBtn.id==='immersionLessonsBtn')await configureLanguageHunterSource(true);else await openImmersionHub(immersionBtn.id==='immersionBooksBtn');}catch(err){toast(err?.message||'Immersion unavailable','err');}return;}
   if (e.target.id === 'wordHunterReview') { openWordHunterReview(); return; }
   if (e.target.id === 'wordHunterAdd') { await addWordHunterManual(); return; }
   if (e.target.id === 'wordHunterLibrary') { openWordHunterLibrary(); return; }
@@ -7647,7 +7706,7 @@ function actividadesDelDia(wd, shiftKey, iso='') {
   const focoLabel = studyFocused.length
     ? studyFocused.map(c => `${c.icon || ''} ${c.name}`.trim()).join(' + ')
     : '';
-  const _ingPlan = INGLES_PLAN[wd] || INGLES_PLAN[0];
+  const _ingPlan = {title:"English · Immersion World",steps:[{s:"Choose your adventure: listening, shadowing, reading, conversation or free exploration"}]};
   const ing = _ingPlan.title;                                   // ej: "🗣 Speaking day"
   const ingDesc = _ingPlan.steps.map((st, i) => `${i + 1}) ${st.s}`).join('  ');  // pasos cortos numerados
   const studyDesc = studyFocused.length
@@ -8494,7 +8553,7 @@ document.addEventListener('click', async (e) => {
       const recoveryHabitIds=habitosDeActividad(recovery.activity, missionDay)
         .map(name=>(S.habits||[]).find(h=>h.name===name)?.id).filter(Boolean);
       await api(`/api/recovery/${recovery.id}/complete`, { body: { day, confirm_complete: true, habit_ids: recoveryHabitIds } });
-      if (act === 'ingles') await saveLanguageSessionReport(missionWd);
+      if (act === 'ingles') await saveLanguageSessionReport(missionWd,missionDay);
       toast(`✓ Recovered ${recoveryDayLabel(missionDay)}. The original Habit check was restored.`);
       recoverySyncedFor = '';
       await load();
@@ -8504,7 +8563,7 @@ document.addEventListener('click', async (e) => {
     if (act !== 'estudio' && act !== 'leer') toast('✓ Done! One more step toward your goals.');
     // marcar el hábito sinónimo en Habits
     await sincronizarHabito(act, day, true);
-    if (act === 'ingles') await saveLanguageSessionReport(CUR_WD);
+    if (act === 'ingles') await saveLanguageSessionReport(CUR_WD,missionDay);
   } else {
     const why = await modal({ icon: '🤔', title: 'Uncheck?',
       text: "Didn't get to do this? That's okay, life happens. You can note why.",
