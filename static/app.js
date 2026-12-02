@@ -284,7 +284,7 @@ document.getElementById('tabs').addEventListener('click', (e) => {
   document.getElementById('tab-' + button.dataset.tab).classList.add('active');
 });
 
-const FRONT_V = 223;
+const FRONT_V = 224;
 // V217 · Local presentation-only SVGs. Never store SVG markup in profile or routine data.
 const HUNTER_INTERNAL_ICON_PATHS = {"map-pin":"<path d=\"M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/>","layout-dashboard": "<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>", "swords": "<path d=\"m14.5 17.5 3 3 3-3-3-3M13 19l6-6M3 3l3 .5L17 14.5M3 3l.5 3L14.5 17M9.5 14.5 6 18M6 15l3 3M3 21l3-3M14 10l6.5-6.5L21 3l-3 .5-6 6\"/>", "flame": "<path d=\"M8.5 14.5A6 6 0 0 1 12 3c.5 3 2 4.5 4 6.5 1.5 1.5 3 3.5 3 6A7 7 0 1 1 5 15c0-1.5.5-3 1-4 0 2 1 3 2.5 3.5Z\"/><path d=\"M12 21a3 3 0 0 0 3-3c0-1.5-1-2.5-3-4-2 1.5-3 2.5-3 4a3 3 0 0 0 3 3Z\"/>", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "dumbbell": "<path d=\"m6.5 17.5 11-11M4 21l2-2M18 6l2-2\"/><rect x=\"3\" y=\"12\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 5.5 17)\"/><rect x=\"16\" y=\"2\" width=\"5\" height=\"10\" rx=\"1\" transform=\"rotate(-45 18.5 7)\"/>", "sparkles": "<path d=\"M9.5 3 11.6 8.4 17 10.5l-5.4 2.1L9.5 18l-2.1-5.4L2 10.5l5.4-2.1L9.5 3ZM19 3v4M17 5h4M18 13l1.5 3.5L23 18l-3.5 1.5L18 23l-1.5-3.5L13 18l3.5-1.5L18 13Z\"/>", "circle-play": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m10 8 6 4-6 4V8Z\"/>", "book-open": "<path d=\"M12 7v14M3 4h4a5 5 0 0 1 5 5 5 5 0 0 1 5-5h4v15h-4a5 5 0 0 0-5 2 5 5 0 0 0-5-2H3V4Z\"/>", "trophy": "<path d=\"M8 21h8M12 17v4M7 4h10v8a5 5 0 0 1-10 0V4ZM7 6H4v3a4 4 0 0 0 3 4M17 6h3v3a4 4 0 0 1-3 4\"/>", "calendar-days": "<path d=\"M8 2v4M16 2v4M3 10h18\"/><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01\"/>", "chart-no-axes-column": "<path d=\"M4 20V12M10 20V4M16 20V9M22 20V15\"/>", "lock-open": "<path d=\"M7 11V7a5 5 0 0 1 9-3M12 15v3\"/><rect x=\"4\" y=\"11\" width=\"16\" height=\"11\" rx=\"2\"/>", "receipt": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 13h8\"/>", "shopping-cart": "<path d=\"M2 3h3l3 13h12l2-10H6\"/><circle cx=\"9\" cy=\"20\" r=\"1\"/><circle cx=\"19\" cy=\"20\" r=\"1\"/>", "list-checks": "<path d=\"m3 6 2 2 4-4M11 6h10M3 15l2 2 4-4M11 15h10\"/>", "calendar-clock": "<path d=\"M12 21H4V5h16v6M8 2v6M16 2v6M4 10h16M17 14v4l3 1\"/>", "wallet": "<path d=\"M20 8V5H4v14h16v-5M16 9h6v5h-6a2.5 2.5 0 0 1 0-5Z\"/>", "landmark": "<path d=\"m3 8 9-5 9 5ZM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18\"/>", "piggy-bank": "<path d=\"M5 10C5 5 15 3 19 8l3 1v5l-3 1-2 4h-3v-3H8v3H5l-2-5H1v-4h4M13 7h3\"/>", "flag": "<path d=\"M5 22V3c5-4 9 4 15 0v12c-6 4-10-4-15 0\"/>", "receipt-text": "<path d=\"M4 3l3 2 3-2 3 2 3-2 4 2v16l-3-2-3 2-3-2-3 2-4-2ZM8 9h8M8 12h8M8 15h5\"/>", "credit-card": "<path d=\"M2 9h20M6 15h4\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"3\"/>", "skull": "<path d=\"M8 20v-3a8 8 0 1 1 8 0v3ZM10 17v3M14 17v3\"/><circle cx=\"9\" cy=\"10\" r=\"1\"/><circle cx=\"15\" cy=\"10\" r=\"1\"/>", "refresh-cw": "<path d=\"M20 7a9 9 0 0 0-15-1L2 10M2 4v6h6M4 17a9 9 0 0 0 15 1l3-4M16 14h6v6\"/>", "pencil": "<path d=\"m15 4 5 5M3 21l5-1L21 7l-5-5L3 15Z\"/>", "triangle-alert": "<path d=\"M12 3 2 21h20ZM12 9v5M12 17h.01\"/>", "circle-check": "<path d=\"m7 12 3 3 7-7\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "x": "<path d=\"m6 6 12 12M18 6 6 18\"/>", "map": "<path d=\"m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17\"/>", "scroll-text": "<path d=\"M5 18V5a3 3 0 0 1 3-3h11v15M5 18a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3H10a3 3 0 0 1-5 0M9 7h6M9 11h6\"/>", "settings": "<path d=\"m9 3 1-1h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "calendar-plus": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M12 13v6M9 16h6\"/>", "brain": "<path d=\"M12 4C9-1 3 3 5 7c-5 2-4 8 0 9-1 5 5 7 7 3 3 4 9 2 7-3 4-2 5-7 0-9 1-5-5-8-7-3ZM12 4v15M5 7l3 3M19 7l-3 3M5 16l3-3M19 16l-3-3\"/>", "bed-double": "<path d=\"M3 20V5M21 20V10H3M3 16h18M7 10V6h10v4M7 7h4M13 7h4\"/>", "droplet": "<path d=\"M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z\"/>", "heart-handshake": "<path d=\"M3 9c-4-6 5-10 9-4 4-6 13-2 9 4l-9 11-9-11ZM7 12l5-5 5 5M9 15l3 3M12 12l3 3\"/>", "moon": "<path d=\"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z\"/>", "briefcase-business": "<path d=\"M3 7h18v14H3ZM8 7V3h8v4M3 12h18M10 12v3h4v-3\"/>", "droplets": "<path d=\"M8 3C5 7 3 10 3 13a5 5 0 0 0 10 0C13 10 11 7 8 3ZM17 8c-3 4-4 6-4 9a4 4 0 0 0 8 0c0-3-1-5-4-9Z\"/>", "scissors": "<path d=\"m7 7 14 14M7 17 21 3\"/><circle cx=\"5\" cy=\"5\" r=\"3\"/><circle cx=\"5\" cy=\"19\" r=\"3\"/>", "washing-machine": "<path d=\"M3 2h18v20H3ZM3 7h18M6 4h.01M10 4h.01\"/><circle cx=\"12\" cy=\"14\" r=\"5\"/>", "ruler": "<path d=\"m3 15 12-12 6 6L9 21ZM7 11l3 3M11 7l3 3M15 3l3 3\"/>", "clipboard-check": "<path d=\"M8 4H5v18h14V4h-3M8 2h8v5H8ZM8 14l3 3 5-6\"/>", "book-marked": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M9 3v9l3-2 3 2V3\"/>", "folders": "<path d=\"M3 6h7l2 2h9v12H3ZM5 3h7l2 2h6\"/>", "messages-square": "<path d=\"M3 3h14v11H8l-5 4ZM8 17h9l4 4V8h-2\"/>", "history": "<path d=\"M3 12a9 9 0 1 1 3 7M3 5v7h7M12 7v5l4 2\"/>", "rocket": "<path d=\"M7 15 3 21l6-2M9 14l-2-4 3-5c3-3 7-4 11-2 1 5-1 9-4 12l-5 3ZM15 18l1 3 4-5v-3\"/>", "graduation-cap": "<path d=\"m2 9 10-5 10 5-10 5ZM6 11v6c4 3 8 3 12 0v-6M22 9v8\"/>", "compass": "<path d=\"m15 9-2 4-4 2 2-4Z\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "award": "<path d=\"m8 15-3 7 7-3 7 3-3-7\"/><circle cx=\"12\" cy=\"9\" r=\"6\"/>", "user-round": "<path d=\"M4 22v-3a8 8 0 0 1 16 0v3\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "chart-line": "<path d=\"M3 3v18h18M6 15l5-5 4 4 6-8\"/>", "biceps-flexed": "<path d=\"M5 13c-2-6 3-9 5-10l3 3-2 4c6-2 11 2 10 7-1 4-8 5-13 3-4-1-6-4-3-7ZM8 13l3-3\"/>", "footprints": "<path d=\"M8 3c-4 0-5 7-2 9s6-2 5-5-1-4-3-4ZM16 11c-4 0-5 7-2 9s6-2 5-5-1-4-3-4Z\"/>", "zap": "<path d=\"m13 2-10 12h8l-1 8 11-13h-8Z\"/>", "leaf": "<path d=\"M3 21c5-9 9-11 16-14M5 17C-1 5 12 4 22 2c-1 13-7 20-17 15Z\"/>", "timer": "<path d=\"M12 8v5l3 2M9 2h6M19 5l2-2\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>", "scale": "<path d=\"M3 3h18v18H3ZM7 10a5 5 0 0 1 10 0M12 10l3-3\"/>", "heart-pulse": "<path d=\"M3 8c-3-6 5-8 9-3 4-5 12-3 9 3l-9 13-9-13ZM3 12h5l2-4 3 8 2-4h6\"/>", "eye": "<path d=\"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "radio": "<path d=\"M2 10a14 14 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 19h.01\"/>", "image-plus": "<path d=\"M3 3h12v18H3ZM3 17l5-5 7 7M18 3v8M14 7h8\"/>", "plus-circle": "<path d=\"M12 7v10M7 12h10\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/>", "book": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17\"/>", "calendar-range": "<path d=\"M4 5h16v16H4ZM8 2v6M16 2v6M4 10h16M7 14h10M7 17h7\"/>", "trending-up": "<path d=\"m3 17 7-7 4 4 7-8M15 6h6v6\"/>", "search": "<path d=\"m16 16 5 5\"/><circle cx=\"10\" cy=\"10\" r=\"7\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-3 3M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l3-3\"/>", "book-plus": "<path d=\"M5 3h15v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h17M12 7v8M8 11h8\"/>", "sword": "<path d=\"M3 21l5-5M3 14l7 7M7 15 19 3h3v3L10 18\"/>", "crown": "<path d=\"m3 6 5 5 4-8 4 8 5-5-3 14H6Z\"/>", "shield-check": "<path d=\"M12 2 3 6v7c0 5 9 9 9 9s9-4 9-9V6ZM8 12l3 3 5-6\"/>", "medal": "<path d=\"m7 2 5 9 5-9M5 2h14\"/><circle cx=\"12\" cy=\"16\" r=\"6\"/>", "star": "<path d=\"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z\"/>", "library": "<path d=\"M3 3h4v18H3ZM9 3h4v18H9ZM15 4l4-1 4 17-4 1Z\"/>", "layers": "<path d=\"m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6\"/>", "hexagon": "<path d=\"m12 2 9 5v10l-9 5-9-5V7Z\"/>", "badge-check": "<path d=\"m12 2 3 3 4 1 1 4 2 2-2 3-1 4-4 1-3 2-3-2-4-1-1-4-2-3 2-2 1-4 4-1ZM8 12l3 3 5-6\"/>", "gem": "<path d=\"m3 8 4-5h10l4 5-9 13ZM3 8h18M7 3l5 18 5-18\"/>"};
 Object.assign(HUNTER_INTERNAL_ICON_PATHS, {"house": "<path d=\"m3 10 9-7 9 7v11H3Z M9 21v-8h6v8\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l4 2\"/>", "bot": "<rect x=\"4\" y=\"7\" width=\"16\" height=\"13\" rx=\"3\"/><path d=\"M12 3v4M1 12h3M20 12h3M8 12h.01M16 12h.01M8 16h8\"/>", "banknote": "<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M5 9h1M18 15h1\"/>", "film": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4\"/>", "motorcycle": "<circle cx=\"5\" cy=\"17\" r=\"4\"/><circle cx=\"19\" cy=\"17\" r=\"4\"/><path d=\"m5 17 5-8 4 8H5M14 17l5-10h-4M8 9h5\"/>", "laptop": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"13\" rx=\"2\"/><path d=\"m5 16-3 5h20l-3-5\"/>", "car": "<path d=\"m4 10 2-6h12l2 6M3 10h18v8H3ZM5 18v3M19 18v3M7 14h1M16 14h1\"/>", "plane": "<path d=\"m22 2-8 20-3-9-9-3Z M11 13 22 2\"/>", "headphones": "<path d=\"M3 14v-3a9 9 0 0 1 18 0v3\"/><rect x=\"3\" y=\"13\" width=\"4\" height=\"7\" rx=\"2\"/><rect x=\"17\" y=\"13\" width=\"4\" height=\"7\" rx=\"2\"/>", "phone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\"/><path d=\"M11 18h2\"/>", "gamepad": "<path d=\"M7 7h10c3 0 5 4 5 9s-4 5-7 1H9c-3 4-7 4-7-1s2-9 5-9Z M6 12h6M9 9v6M16 11h.01M19 14h.01\"/>", "shirt": "<path d=\"m8 3-6 4 3 5 3-2v11h8V10l3 2 3-5-6-4a4 4 0 0 1-8 0Z\"/>", "heart": "<path d=\"M12 21 3 12C-3 3 8 0 12 7c4-7 15-4 9 5Z\"/>", "gift": "<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\"/><path d=\"M5 12v9h14v-9M12 8v13M12 8C3 8 5 0 9 3l3 5c9 0 7-8 3-5Z\"/>", "camera": "<path d=\"M3 6h5l2-3h4l2 3h5v15H3Z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/>", "coffee": "<path d=\"M3 8h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 9h2a3 3 0 0 1 0 6h-2M6 3v2M11 3v2\"/>", "music": "<path d=\"M9 18V5l11-3v13M9 18a3 3 0 1 1-3-3h3M20 15a3 3 0 1 1-3-3h3\"/>"});
@@ -6610,6 +6610,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V224 Life Activity Studio: planificador de siete días, duración estimada, iconos locales y plantillas de actividades existentes; ajustes por fecha en time_overrides (studio.dates/templates), sin alterar IDs, checks, hábitos ni Recovery/REST. Work, REST y Recovery protegidos. Restauración conserva flujo permanente original con advertencia.
 V223 Custom Banking Studio: doce colores, vista previa y logotipos locales o raster personalizados optimizados a 128 px; metadatos visuales por tarjeta en study_profile (bank_visual_v223_), creación atómica y edición de apariencia independiente del saldo. PNG/JPEG/WebP validados y recodificados en backend mediante Pillow; sin migraciones ni escrituras en disco de Render. Mantener rutas de pago y rachas; no ampliar medios admitidos en Shopping/Services.
 V222 Final Visual Refinement: adaptadores SVG locales en modales y celebraciones, mascota con texto escapado e iconos de presentación, Gym Guide desplegable, Personal Trainer y acciones Gym monocromáticas; lápiz Starting point dorado accesible y responsive. Conservar llama de color de Habits, Haki, datos, rachas, cálculos y selector bancario V221. V223 y V224 separados.
 V221 Banking Dropdown Hotfix: opciones bancarias flotantes en top layer (Popover API), fuera del flujo del formulario; ancho adaptable, posicionamiento limitado al viewport, apertura superior si falta espacio, scroll interno y fallback a select nativo en navegadores sin Popover. No altera valores, eventos, cuotas, rachas ni DB.
@@ -7452,6 +7453,7 @@ async function openPendingMissions(){
 }
 
 function renderLife() {
+  const studioButton=document.getElementById("manageLifeActivitiesBtn");if(studioButton)studioButton.innerHTML=hunterInternalIcon("calendar-days")+" Activity Studio";
   const sh = S.shifts || {};
   const pf = S.profile || {};
   // 1. Grid de turnos
@@ -8093,8 +8095,8 @@ function weekKeyOf(iso) {                       // id de semana = fecha del lune
   d.setDate(d.getDate() - lun);
   return localISO(d);
 }
-function effTime(key, iso, def) {              // hora efectiva según overrides (día > semana > permanente > default)
-  const o = getTimeOv();
+function effTime(key, iso, def, overrides=null) {              // hora efectiva según overrides (día > semana > permanente > default)
+  const o = overrides || getTimeOv();
   const dk = `${iso}|${key}`;
   if (o.day && o.day[dk] != null) return o.day[dk];
   const wk = weekKeyOf(iso);
@@ -8103,12 +8105,75 @@ function effTime(key, iso, def) {              // hora efectiva según overrides
   return def;
 }
 
-function renderRoutineDay() {
-  const val = $('#dayPick').value;
-  if (!val) return;
-  const [iso, wdStr] = val.split('|');
-  const wd = +wdStr;
-  CUR_WD = wd;
+// V224 · Activity Studio: planning metadata lives alongside existing time overrides.
+// No activity IDs, habit mappings, checkmarks, REST or Recovery are written here.
+const STUDIO_ICONS=['calendar-days','book-open','dumbbell','code','clock','target','heart-pulse','moon','droplets','briefcase-business','music','globe','sparkles','clipboard-list'].filter(x=>HUNTER_INTERNAL_ICON_PATHS[x]);
+function studioMeta(o,iso,key){return o.studio?.dates?.[iso]?.[key]||{};}
+function studioTime(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?`${m[1].padStart(2,'0')}:${m[2]}`:'';}
+function studioEditable(a,rest){return !rest&&!a.work&&!a.recoveryId&&a.key!=='dormir';}
+function studioTitle(a,meta){return STUDIO_ICONS.includes(meta.icon)?hunterInternalIcon(meta.icon)+' '+esc(a.title):hunterActivityTitle(a.title);}
+function studioSafeTitle(a,meta){const icon=STUDIO_ICONS.includes(meta.icon)?meta.icon:(a.key==='ingles'?'book-open':HUNTER_ACTIVITY_ICONS[a.title]||'calendar-days');return hunterInternalIcon(icon)+' '+esc(String(a.title||a.key).replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,''));}
+function studioCategory(a){return a.work?'Work':a.key==='ingles'||a.key==='estudio'||a.key==='proyecto'?'Learning':a.key==='gym'||a.key==='ejercicio'?'Training':a.key==='dormir'?'Rest':'Personal';}
+function studioSet(o,iso,key,meta,time){
+  if(iso<hoyLocal())return;
+  o.studio??={};o.studio.dates??={};o.studio.dates[iso]??={};
+  o.studio.dates[iso][key]=meta;
+  if(time){o.day??={};o.day[`${iso}|${key}`]=time;}
+}
+async function openActivityStudio(){
+  const original=getTimeOv(), draft=JSON.parse(JSON.stringify(original));
+  draft.studio??={};draft.studio.templates??={};
+  const dates=[...$('#dayPick').options].map(x=>x.value.split('|')[0]);
+  let iso=$('#dayPick').value.split('|')[0]||dates[0], tab='week', action='', dirty=false, dragged='';
+  let root;
+  const plan=()=>lifeRoutinePlan(iso,weekdayFromISO(iso),draft);
+  const rows=()=>plan().lista;
+  const tpl=()=>draft.studio.templates;
+  const meta=a=>studioMeta(draft,iso,a.key);
+  const editable=a=>studioEditable(a,plan().rest);
+  const apply=(a,m,t)=>{if(!editable(a))return;studioSet(draft,iso,a.key,m,t);dirty=true;};
+  function swap(a,b){if(!a||!b||!editable(a)||!editable(b)||!studioTime(a.t)||!studioTime(b.t)||a.t===b.t)return;apply(a,{...meta(a)},studioTime(b.t));apply(b,{...meta(b)},studioTime(a.t));render();}
+  function render(){
+    const p=plan(), list=p.lista, totals={};let total=0,planned=0;
+    for(const a of list){const n=Number(meta(a).minutes)||0;if(n){total+=n;planned++;const c=studioCategory(a);totals[c]=(totals[c]||0)+n;}}
+    const deleted=Object.entries(getLifeActivityOverrides()).filter(([,v])=>v?.deleted);
+    const tabs=[['week','Weekly planner'],['activities','My activities'],['templates','Routine templates'],['archive','Archive']];
+    const overview=tab==='week'?`<div class="studio-week">${dates.map(d=>{const p=lifeRoutinePlan(d,weekdayFromISO(d),draft);const n=p.lista.reduce((sum,a)=>sum+(Number(studioMeta(draft,d,a.key).minutes)||0),0);return `<button type="button" data-studio-date="${d}" aria-pressed="${iso===d}"><strong>${esc(DIAS[weekdayFromISO(d)])}</strong><small>${p.rest?'REST':n+' min'}</small></button>`;}).join('')}</div>`:'';
+    root.innerHTML=`<div class="studio-tabs">${tabs.map(([k,l])=>`<button type="button" data-studio-tab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`+
+    (tab==='archive'?`<p class="studio-note">Existing system activity archive. Restoring uses the original Life restoration flow.</p>${deleted.map(([k,v])=>`<div class="studio-line">${esc(v.title||LIFE_ACTIVITY_BASE[k]?.title||k)}</div>`).join('')||'<p>No archived system activities.</p>'}${deleted.length?'<button type="button" data-studio-action="restore">Restore activity</button>':''}`:
+    tab==='templates'?`<p class="studio-note">Save the selected day as a reusable layout. Applying a template changes only matching, editable activities on the selected date; it never creates checks or activities.</p><div class="studio-line"><input data-studio-name maxlength="50" placeholder="Template name"><button type="button" data-studio-action="save-template">Save current day</button></div>${Object.keys(tpl()).map(k=>`<div class="studio-line"><span>${esc(tpl()[k].name)}</span><button type="button" data-studio-template="${esc(k)}">Apply</button><button type="button" data-studio-delete="${esc(k)}" aria-label="Delete template">${hunterInternalIcon('trash-2')||'Delete'}</button></div>`).join('')||'<p>No templates yet.</p>'}`:
+    `${overview}<div class="studio-summary"><strong>${total} min planned</strong><small>${planned}/${list.length} activities with estimates · not logged time</small>${Object.entries(totals).map(([k,n])=>`<div class="studio-balance"><span>${k} · ${n} min</span><div><i style="width:${Math.round(n/Math.max(total,1)*100)}%"></i></div></div>`).join('')}</div>${p.rest?'<p class="studio-note">REST protected. Planning edits are disabled for this day.</p>':''}${list.map((a,i)=>{const m=meta(a), can=editable(a), habits=habitosDeActividad(a.key,iso);return `<div class="studio-activity" data-studio-row="${esc(a.key)}" ${can?'draggable="true"':''}><div class="studio-line"><span class="studio-title">${studioSafeTitle(a,m)}</span><span class="studio-time">${esc(a.t)}</span></div><small>${esc(habits.join(' · ')||'Free / no linked habit')}${can?'':' · Protected'}</small>${can?`<div class="studio-controls"><label>Time<input type="time" data-studio-time value="${studioTime(a.t)}"></label><label>Minutes<input type="number" min="0" max="1440" data-studio-min value="${Number(m.minutes)||''}" placeholder="—"></label><label>Icon<select data-studio-icon><option value="">Default</option>${STUDIO_ICONS.map(x=>`<option value="${x}" ${m.icon===x?'selected':''}>${x}</option>`).join('')}</select></label><button type="button" data-studio-move="-1" ${i===0||!editable(list[i-1])||!studioTime(a.t)||!studioTime(list[i-1].t)||a.t===list[i-1].t?'disabled':''} aria-label="Move earlier">↑</button><button type="button" data-studio-move="1" ${i===list.length-1||!editable(list[i+1])||!studioTime(a.t)||!studioTime(list[i+1].t)||a.t===list[i+1].t?'disabled':''} aria-label="Move later">↓</button></div>`:''}</div>`;}).join('')}<button type="button" data-studio-action="refresh">Refresh order and balance</button><button type="button" data-studio-action="add" ${p.rest?'disabled':''}>${hunterInternalIcon('plus')} Add activity</button>`);
+  }
+  const result=await modal({icon:hunterInternalIcon('calendar-days'),title:'Life Activity Studio',text:'Plan the next seven days. Only planning metadata and date-specific times are saved. Add activity and Restore save pending planner changes before opening their original dialogs.',okText:'Save planner',cancelText:'Cancel',onMount(back){
+    const card=back.querySelector('.modal-card');card.classList.add('studio-modal');
+    const picker=document.createElement('select');picker.setAttribute('aria-label','Planning date');picker.innerHTML=dates.map(d=>`<option value="${d}" ${d===iso?'selected':''}>${esc(recoveryDayLabel(d))}</option>`).join('');
+    root=document.createElement('div');root.className='studio-root';card.insertBefore(picker,card.querySelector('.modal-btns'));card.insertBefore(root,card.querySelector('.modal-btns'));
+    picker.onchange=()=>{iso=picker.value;render();};
+    root.onchange=e=>{const row=e.target.closest('[data-studio-row]');if(!row)return;const a=rows().find(x=>x.key===row.dataset.studioRow);if(!a||!editable(a))return;const m={...meta(a)};if(e.target.matches('[data-studio-min]'))m.minutes=Math.max(0,Math.min(1440,Math.round(Number(e.target.value)||0)));if(e.target.matches('[data-studio-icon]'))m.icon=STUDIO_ICONS.includes(e.target.value)?e.target.value:'';apply(a,m,e.target.matches('[data-studio-time]')?studioTime(e.target.value):'');row.querySelector('.studio-time').textContent=rows().find(x=>x.key===a.key)?.t||a.t;row.querySelector('.studio-title').innerHTML=studioSafeTitle(a,m);const summary=root.querySelector('.studio-summary');if(summary)summary.querySelector('strong').textContent=rows().reduce((n,x)=>n+(Number(meta(x).minutes)||0),0)+' min planned · refresh for breakdown';};
+    root.onclick=e=>{const button=e.target.closest('button');if(!button)return;const d=button.dataset;if(d.studioDate){iso=d.studioDate;picker.value=iso;render();return;}if(d.studioAction==='refresh'){render();return;}if(d.studioTab){tab=d.studioTab;render();return;}if(d.studioMove){const list=rows(),i=list.findIndex(a=>a.key===button.closest('[data-studio-row]').dataset.studioRow);swap(list[i],list[i+Number(d.studioMove)]);return;}
+      if(d.studioAction==='save-template'){const name=root.querySelector('[data-studio-name]').value.trim();if(!name){toast('Enter a template name');return;}if(Object.keys(tpl()).length>=20){toast('Maximum 20 templates');return;}const items={};for(const a of rows().filter(editable))items[a.key]={...meta(a),time:studioTime(a.t)};tpl()[`t${Date.now()}`]={name,items};dirty=true;render();return;}
+      if(d.studioTemplate){if(plan().rest){toast('REST is protected');return;}const t=tpl()[d.studioTemplate];for(const a of rows().filter(editable)){const m=t?.items?.[a.key];if(m)apply(a,{minutes:Number(m.minutes)||0,icon:STUDIO_ICONS.includes(m.icon)?m.icon:''},studioTime(m.time));}render();return;}
+      if(d.studioDelete){delete tpl()[d.studioDelete];dirty=true;render();return;}
+      if(d.studioAction==='add'||d.studioAction==='restore'){action=d.studioAction;card.querySelector('.m-ok').click();}
+    };
+    root.ondragstart=e=>{const r=e.target.closest('[data-studio-row][draggable]');if(!r||e.target.closest('input,select,button')){e.preventDefault();return;}dragged=r.dataset.studioRow;e.dataTransfer.setData('text/plain',dragged);};
+    root.ondragover=e=>{if(dragged&&e.target.closest('[data-studio-row][draggable]'))e.preventDefault();};
+    root.ondrop=e=>{e.preventDefault();const k=e.target.closest('[data-studio-row]')?.dataset.studioRow;const list=rows();swap(list.find(a=>a.key===dragged),list.find(a=>a.key===k));dragged='';};root.ondragend=()=>{dragged='';};render();
+  }});
+  if(result!==true)return;
+  if(dirty){try{await saveTimeOv(draft);S.profile={...(S.profile||{}),time_overrides:JSON.stringify(draft)};const pick=$('#dayPick');if([...pick.options].some(o=>o.value===`${iso}|${weekdayFromISO(iso)}`))pick.value=`${iso}|${weekdayFromISO(iso)}`;renderRoutineDay();toast('Activity Studio saved');}catch(err){toast('Planner save not confirmed. Refresh before retrying.','err');return;}}
+  if(action==='add'&&!plan().rest)await openCustomLifeActivityModal({iso,wd:weekdayFromISO(iso),sugerencia:'Choose a time that fits your plan'});
+  if(action==='restore')await restoreStudioArchivedActivity();
+}
+async function restoreStudioArchivedActivity(){
+  const ov=getLifeActivityOverrides(),deleted=Object.entries(ov).filter(([,v])=>v?.deleted);
+  if(!deleted.length)return;
+  const r=await modal({icon:hunterInternalIcon('undo-2'),title:'Restore system activity',text:'Uses the original permanent restoration behavior. Existing checks are preserved; restored activities can affect Recovery eligibility.',fields:[{type:'select',label:'Archived activity',options:deleted.map(([key,v])=>({v:esc(key),t:esc(v.title||LIFE_ACTIVITY_BASE[key]?.title||key)}))}],okText:'Restore'});
+  if(!r||!deleted.some(([k])=>k===r[0]))return;
+  delete ov[r[0]];await saveLifeActivityOverrides(ov);toast('System activity restored');await load();
+}
+
+function lifeRoutinePlan(iso,wd,overrides=null){
   const weeklyShiftKey = (S.shifts || {})[wd] || 'libre';
   const shiftKey = isLifeRestDate(iso) ? 'descanso' : weeklyShiftKey;
   const { rest, acts, msg } = actividadesDelDia(wd, shiftKey, iso);
@@ -8171,9 +8236,20 @@ function renderRoutineDay() {
   // including generated reminders. Extras and recovery missions keep their own records.
   lista = lista.map(a => (a.extraId || a.recoveryId) ? a : applyLifeActivityOverride(a)).filter(Boolean);
   // aplicar overrides de hora (la lista se reordena sola con la nueva hora)
-  lista.forEach(a => { a.t = a.recoveryId ? a.t : effTime(a.key, iso, a.t); });
+  lista.forEach(a => { a.t = a.recoveryId ? a.t : effTime(a.key, iso, a.t, overrides); });
   // ORDENAR TODO por hora real (los textos como Sleep/Afternoon/Night van al final en orden lógico)
   lista.sort((a, b) => horaOrden(a.t) - horaOrden(b.t));
+  return {rest,lista,msg,shiftKey};
+}
+
+function renderRoutineDay() {
+  const val = $('#dayPick').value;
+  if (!val) return;
+  const [iso, wdStr] = val.split('|');
+  const wd = +wdStr;
+  CUR_WD = wd;
+  const {rest,lista,msg,shiftKey}=lifeRoutinePlan(iso,wd);
+  const studioOverrides=getTimeOv();
   const done = new Set(S.rdone || []);
   let html = '';
   if (rest && msg) html += `<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p>${msg}</p></div>`;
@@ -8187,7 +8263,7 @@ function renderRoutineDay() {
         : `<button class="hide-main" data-wd="${wd}" data-day="${iso}" data-key="${a.key}" title="Remove / replace">✕</button>`;
     return `<div class="routine-block ${a.work ? 'work' : ''} ${a.optional ? 'optional-activity' : ''} ${a.recoveryId ? 'recovery-mission' : ''} ${isDone ? 'done' : ''}">
       <span class="rb-time">${a.t}</span>
-      <div class="rb-body"><div class="rb-title">${hunterActivityTitle(a.title)}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
+      <div class="rb-body"><div class="rb-title">${studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
       <button class="rb-check ${isDone ? 'on' : ''}" data-day="${iso}" data-act="${a.recoveryId ? a.sourceAct : a.key}" ${a.recoveryId ? `data-recovery-complete="${a.recoveryId}" data-recovery-original="${a.recoveryOriginal}"` : ''}>${isDone ? '✓' : ''}</button>
     </div>`;
   }).join('');
@@ -8486,15 +8562,7 @@ document.addEventListener('click', async (e) => {
     toast('✓ Custom activity updated'); await load(); return;
   }
 
-  if(e.target.id==='manageLifeActivitiesBtn'){
-    const ov=getLifeActivityOverrides();
-    const deleted=Object.entries(ov).filter(([,v])=>v&&v.deleted);
-    if(!deleted.length){toast('All system activities are currently available. Use ✎ on any activity to rename it, change its Habit or delete it permanently.');return;}
-    const r=await modal({icon:'⚙️',title:'Manage activities',text:'Restore a system activity that you previously deleted permanently.',fields:[{type:'select',label:'Deleted system activity',options:deleted.map(([key,v])=>({v:key,t:`↺ ${v.title||LIFE_ACTIVITY_BASE[key]?.title||key}`}))}],okText:'Restore'});
-    if(r===null)return;
-    const key=r[0]; if(!key||!ov[key])return;
-    delete ov[key]; await saveLifeActivityOverrides(ov); toast('↺ System activity restored'); await load(); return;
-  }
+  if(e.target.closest('#manageLifeActivitiesBtn')){ await openActivityStudio(); return; }
 
   const etBtn = e.target.closest('.edit-time');
   if (etBtn) {
