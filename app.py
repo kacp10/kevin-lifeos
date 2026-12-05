@@ -11,6 +11,7 @@ import io
 from PIL import Image, ImageOps
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -27,7 +28,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 224  # V224 Life Activity Studio
+VERSION = 225  # V225 Gym Intelligence
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -632,6 +633,23 @@ def _consolidar_v2(con):
             pago(did, cmp['abonado'], tipo='capital', nota='abono')
 
 
+def ensure_gym_rir_schema(con):
+    """V225: optional RIR; legacy sets remain NULL. Idempotent on both engines."""
+    if db_layer.IS_PG:
+        con.execute('ALTER TABLE gym_sets ADD COLUMN IF NOT EXISTS rir INTEGER DEFAULT NULL')
+    elif not any(r['name'] == 'rir' for r in con.execute('PRAGMA table_info(gym_sets)')):
+        con.execute('ALTER TABLE gym_sets ADD COLUMN rir INTEGER DEFAULT NULL')
+    con.commit()
+
+
+def parse_gym_rir(value):
+    if value is None or value == '':
+        return None
+    if isinstance(value, bool) or not re.fullmatch(r'[0-5]', str(value)):
+        raise ValueError('RIR must be a whole number from 0 to 5, or blank')
+    return int(value)
+
+
 def init_db():
     """Crea las tablas y siembra los datos de Kevin la primera vez."""
     # Evaluar si es primera vez ANTES de conectar (sqlite crea el archivo al conectar)
@@ -707,7 +725,7 @@ def init_db():
     CREATE TABLE IF NOT EXISTS habits (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE IF NOT EXISTS gym_sets (
         id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, exercise TEXT,
-        weight REAL DEFAULT 0, reps INTEGER DEFAULT 0, created TEXT);
+        weight REAL DEFAULT 0, reps INTEGER DEFAULT 0, created TEXT, rir INTEGER DEFAULT NULL);
     CREATE TABLE IF NOT EXISTS habit_marks (
         habit_id INTEGER, day TEXT, PRIMARY KEY (habit_id, day));
     CREATE TABLE IF NOT EXISTS habit_recoveries (
@@ -851,6 +869,8 @@ def init_db():
         item TEXT NOT NULL, due_month TEXT NOT NULL, compra_id INTEGER NOT NULL,
         amount INTEGER DEFAULT 0, PRIMARY KEY (item, due_month, compra_id));
     ''')
+    ensure_gym_rir_schema(con)
+    apply_migration(con, 'v225_gym_rir', 'Optional RIR for gym sets; historical values remain unknown')
     # V117: fecha de finalización para retirar hitos completados después de 24 horas.
     try:
         con.execute("SELECT completed_at FROM goal_checkpoints LIMIT 1")
@@ -5826,22 +5846,43 @@ def gym_set_add():
             n = float(str(v).lower().replace(',', '.').replace('kg', '').replace('reps', '').strip() or 0)
         except (ValueError, TypeError):
             n = 0
+        if not math.isfinite(n):
+            raise ValueError('Set values must be finite')
         return int(n) if integer else n
-    weight = to_num(j.get('weight'))
-    reps = to_num(j.get('reps'), integer=True)
+    try:
+        weight = to_num(j.get('weight'))
+        reps = to_num(j.get('reps'), integer=True)
+        if reps <= 0:
+            raise ValueError('Repetitions or seconds must be positive')
+    except (ValueError, OverflowError) as exc:
+        return jsonify(error=str(exc)), 400
+    try:
+        rir = parse_gym_rir(j.get('rir'))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
     created = datetime.now().isoformat()
     try:
-        db().execute(
-            'INSERT INTO gym_sets (date, exercise, weight, reps, created) VALUES (?,?,?,?,?)',
-            (d, ex, weight, reps, created))
-        db().commit()
-        # recuperar el id de forma portable (SQLite y Postgres): por su timestamp único
-        row = db().execute(
+        con = db()
+        # No ALTER on normal requests; repair only a partially migrated schema.
+        try:
+            con.execute('SELECT rir FROM gym_sets LIMIT 0')
+        except Exception:
+            con.rollback()
+            ensure_gym_rir_schema(con)
+        con.execute(
+            'INSERT INTO gym_sets (date, exercise, weight, reps, created, rir) VALUES (?,?,?,?,?,?)',
+            (d, ex, weight, reps, created, rir))
+        # recuperar el id de forma portable (SQLite y Postgres), antes del commit
+        row = con.execute(
             'SELECT id FROM gym_sets WHERE date=? AND exercise=? AND created=? ORDER BY id DESC',
             (d, ex, created)).fetchone()
-        new_id = dict(row)['id'] if row else None
+        if row is None:
+            raise RuntimeError('Set id could not be recovered')
+        new_id = dict(row)['id']
+        con.commit()
         return jsonify(ok=True, id=new_id)
     except Exception as e:
+        db().rollback()
         return jsonify(error='Could not save the set: ' + str(e)), 400
 
 
