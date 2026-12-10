@@ -6577,6 +6577,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V225 Gym Presentation Hotfix: elimina únicamente la etiqueta visual V225 del panel Gym intelligence y conserva el identificador técnico en reportes y protocolo. La insignia Review de Training System usa texto blanco sobre verde oscuro para contraste; no cambia el cálculo de bloques, historial ni lógica. Weekly history permanece intacto hasta decidir su presentación.
 V225 Corpecol Viajes Payroll Hotfix: alta única en detalle_items mediante config v225_corpecol_viajes_payroll, grupo Nómina, 60 cuotas de COP 176323, inicio enero 2027 (índice 6), total contractual de cuotas COP 10579380. Capital informado con fianza COP 8964352. Usa calcItem existente; diciembre sin cuota y enero 1/60. No altera ingresos netos, otros créditos ni historial; calendario global existente termina junio 2027 y su extensión queda pendiente.
 V225 Finance Visual Hotfix: Full debt breakdown usa iconos SVG locales banknote, x, credit-card y refresh-cw en pagos, abonos, eliminaciones y rediferidos. No modifica cálculos, saldos, datos ni medios de pago.
 V225 Layout Hotfix: Cycle conserva su icono SVG y texto en una sola línea con botón de ancho automático; en móvil la descripción de Training System ocupa su propia fila. Solo presentación, sin cambios de lógica ni datos.
