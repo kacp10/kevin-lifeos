@@ -651,27 +651,42 @@ def parse_gym_rir(value):
 
 
 def _add_corpecol_viajes(con):
-    """One-time payroll loan; preserve existing rows and intentional deletions."""
-    marker = 'v225_corpecol_viajes_payroll'
+    """One-time recovery of a missing payroll loan; never overwrite an existing line."""
+    marker = 'v225_corpecol_viajes_payroll_repair'
     try:
+        if con.execute("SELECT 1 FROM config WHERE key=?", (marker,)).fetchone():
+            return False
         claim = con.execute(
             "INSERT INTO config (key,value) VALUES (?,?) ON CONFLICT (key) DO NOTHING RETURNING key",
             (marker, '1')).fetchone()
         if not claim:
+            con.commit()
             return False
-        plan = json.loads(con.execute("SELECT value FROM config WHERE key='plan'").fetchone()['value'])
-        if plan['months'][6].strip().lower() != 'enero 2027':
-            raise ValueError('Corpecol Viajes requires January 2027 at plan index 6')
         group = 'Nómina (se descuentan solos)'
-        if not con.execute('SELECT 1 FROM detalle_items WHERE grupo=? AND nombre=?',
-                           (group, 'Corpecol Viajes')).fetchone():
+        existing = con.execute('SELECT id FROM detalle_items WHERE grupo=? AND nombre=?',
+                               (group, 'Corpecol Viajes')).fetchone()
+        added = existing is None
+        if added:
+            start_month = _plan_month_index(con, '2027-01')
+            if start_month < 0:
+                raise ValueError('Corpecol Viajes requires January 2027 in the financial plan')
             order = con.execute('SELECT COALESCE(MAX(orden),0) AS last_order FROM detalle_items WHERE grupo=?',
                                 (group,)).fetchone()['last_order']
-            con.execute('''INSERT INTO detalle_items
+            row = con.execute('''INSERT INTO detalle_items
                 (grupo,nombre,cuota,pagadas,total,fijo,orden,abonado_fijo,start_month,check_offset)
-                VALUES (?,?,?,0,60,0,?,0,6,0)''', (group, 'Corpecol Viajes', 176323, order + 1))
+                VALUES (?,?,?,0,60,0,?,0,?,0) RETURNING id''',
+                (group, 'Corpecol Viajes', 176323, order + 1, start_month)).fetchone()
+            # Keep the derived V2 diagnostic model consistent without rebuilding other debts/payments.
+            con.execute('''INSERT INTO debts_v2
+                (nombre,grupo,tipo,valor_total,num_cuotas,cuota,mes_inicio,nomina,activa,origen,origen_id)
+                VALUES (?,?,?, ?,60,?,?,1,1,?,?)''',
+                ('Corpecol Viajes', group, 'cuotas', 10579380, 176323, start_month, 'detalle', row['id']))
+        con.execute("INSERT INTO config (key,value) VALUES (?,?) ON CONFLICT (key) DO NOTHING",
+                    ('v225_corpecol_viajes_payroll', '1'))
         con.commit()
-        return True
+        if added:
+            logger.info('V225: Corpecol Viajes payroll line inserted successfully')
+        return added
     except Exception:
         con.rollback()
         raise
@@ -2216,6 +2231,12 @@ def state():
     # V194: /api/state must be resilient to partially-applied production migrations.
     # Ensure the columns read below exist before selecting them.
     _ensure_card_balance_schema(d)
+    # V225: retry the one-time payroll registration even if startup was deferred.
+    try:
+        _add_corpecol_viajes(d)
+    except Exception:
+        d.rollback()
+        logger.exception('V225: Corpecol Viajes registration deferred; will retry on next state load')
     month = request.args.get('month', date.today().strftime('%Y-%m'))
     plan = json.loads(d.execute(
         "SELECT value FROM config WHERE key='plan'").fetchone()['value'])
