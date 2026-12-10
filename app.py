@@ -650,6 +650,33 @@ def parse_gym_rir(value):
     return int(value)
 
 
+def _add_corpecol_viajes(con):
+    """One-time payroll loan; preserve existing rows and intentional deletions."""
+    marker = 'v225_corpecol_viajes_payroll'
+    try:
+        claim = con.execute(
+            "INSERT INTO config (key,value) VALUES (?,?) ON CONFLICT (key) DO NOTHING RETURNING key",
+            (marker, '1')).fetchone()
+        if not claim:
+            return False
+        plan = json.loads(con.execute("SELECT value FROM config WHERE key='plan'").fetchone()['value'])
+        if plan['months'][6].strip().lower() != 'enero 2027':
+            raise ValueError('Corpecol Viajes requires January 2027 at plan index 6')
+        group = 'Nómina (se descuentan solos)'
+        if not con.execute('SELECT 1 FROM detalle_items WHERE grupo=? AND nombre=?',
+                           (group, 'Corpecol Viajes')).fetchone():
+            order = con.execute('SELECT COALESCE(MAX(orden),0) AS last_order FROM detalle_items WHERE grupo=?',
+                                (group,)).fetchone()['last_order']
+            con.execute('''INSERT INTO detalle_items
+                (grupo,nombre,cuota,pagadas,total,fijo,orden,abonado_fijo,start_month,check_offset)
+                VALUES (?,?,?,0,60,0,?,0,6,0)''', (group, 'Corpecol Viajes', 176323, order + 1))
+        con.commit()
+        return True
+    except Exception:
+        con.rollback()
+        raise
+
+
 def init_db():
     """Crea las tablas y siembra los datos de Kevin la primera vez."""
     # Evaluar si es primera vez ANTES de conectar (sqlite crea el archivo al conectar)
@@ -1810,6 +1837,7 @@ def init_db():
     # ── CONSOLIDACIÓN v2 (al final: todas las tablas viejas ya están pobladas) ──
     # Reconstruye debts_v2 + payments desde las 5 fuentes viejas, preservando exacto.
     # Idempotente: se re-ejecuta cada arranque durante la transición (Fase 1-2).
+    _add_corpecol_viajes(con)
     _consolidar_v2(con)
     con.commit()
     print('  + modelo financiero v2 consolidado (Single Source of Truth)')
