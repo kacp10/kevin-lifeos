@@ -4912,7 +4912,7 @@ function calcItem(it, i, opts = {}) {
   const saldo = Math.max(saldoBruto - abon, 0);
   if (saldo <= 0) return { label: nombre, cuota: 0, saldo: 0, done: true };
   return { label: `${nombre} · installment ${num}/${total}`
-             + (abon > 0 ? ` <small class="prepaid">💵 −${fmt(abon)}</small>` : ''),
+             + (abon > 0 ? ` <small class="prepaid">${hunterInternalIcon('banknote')} −${fmt(abon)}</small>` : ''),
            cuota: Math.min(cuota, saldo), saldo, done: false,
            redefer: detId ? { type: 'detalle', id: detId, cuotas: total } : null };
 }
@@ -5007,7 +5007,7 @@ function renderDesglose() {
         label: (antesDeInicio
           ? `Cuota ${num}/${d.cuotas} · starts ${inicioLabel}`
           : (activa ? `Cuota ${num}/${d.cuotas}` : `${d.cuotas} cuotas desde ${inicioLabel}`))
-          + (abon > 0 ? ` <small class="prepaid">💵 −${fmt(abon)}</small>` : ''),
+          + (abon > 0 ? ` <small class="prepaid">${hunterInternalIcon('banknote')} −${fmt(abon)}</small>` : ''),
         cuota: activa && !antesDeInicio ? Math.min(d.cuota, saldo) : 0,
         saldo,
         done: saldo <= 0,
@@ -5035,7 +5035,7 @@ function renderDesglose() {
     const inicioLabel = (S.plan.months && S.plan.months[c.start]) || 'later';
     const scheduled = Math.min(Math.max(num, 1), totalOrig);
     (filas[g] = filas[g] || []).push({
-      label: `💳 ${c.concepto}`
+      label: `${hunterInternalIcon('credit-card')} ${c.concepto}`
         + (antesDeInicio
           ? ` · installment ${Math.min(cuotasAbonadas + 1, totalOrig)}/${totalOrig} · starts ${inicioLabel}`
           : (activa ? ` · scheduled installment ${scheduled}/${totalOrig}` : ''))
@@ -5066,20 +5066,20 @@ function renderDesglose() {
         const filaPagada = !it.adjustment && pagadoEsteMes && it.cuota > 0;   // cuota del mes ya pagada (visual)
         return `<tr class="${filaPagada ? 'row-paid' : ''}${it.adjustment ? ' finance-reconcile-row' : ''}"><td>${it.label}${it.redefer
             ? ` <button class="redefer-btn mini" data-type="${it.redefer.type}" data-id="${it.redefer.id}" data-cuotas="${it.redefer.cuotas}" title="Reschedule">${hunterInternalIcon('refresh-cw')}</button>`
-              + ` <button class="cuota-btn" data-act="abonar" data-rtype="${it.redefer.type}" data-id="${it.redefer.id}" title="Pay installments in advance">💵</button>`
-              + ` <button class="del-x" data-type="${it.redefer.type === 'extra_debt' ? 'debt_extra' : it.redefer.type}" data-id="${it.redefer.id}" title="Remove this line">✕</button>`
+              + ` <button class="cuota-btn" data-act="abonar" data-rtype="${it.redefer.type}" data-id="${it.redefer.id}" title="Pay installments in advance">${hunterInternalIcon('banknote')}</button>`
+              + ` <button class="del-x" data-type="${it.redefer.type === 'extra_debt' ? 'debt_extra' : it.redefer.type}" data-id="${it.redefer.id}" title="Remove this line">${hunterInternalIcon('x')}</button>`
             : (it.fijoPay
-              ? ` <button class="fijo-pay-btn" data-id="${it.fijoPay.id}" data-saldo="${it.fijoPay.saldo}" title="Pay this loan (full or partial)">💵 Pay</button>`
-                + ` <button class="del-x" data-type="detalle" data-id="${it.fijoPay.id}" title="Remove this line">✕</button>`
+              ? ` <button class="fijo-pay-btn" data-id="${it.fijoPay.id}" data-saldo="${it.fijoPay.saldo}" title="Pay this loan (full or partial)">${hunterInternalIcon('banknote')} Pay</button>`
+                + ` <button class="del-x" data-type="detalle" data-id="${it.fijoPay.id}" title="Remove this line">${hunterInternalIcon('x')}</button>`
               : '')}</td>
            <td class="num">${filaPagada ? '<span class="paid-chip">✓ paid</span>' : (it.cuota ? fmt(it.cuota) : '—')}</td>
            <td class="num">${it.adjustment ? (it.saldo < 0 ? `−${fmt(Math.abs(it.saldo))}` : fmt(it.saldo)) : (it.saldo ? fmt(it.saldo) : '—')}</td></tr>`;
       }).join('') +
       '</table>' +
       (['Tarjeta DV', 'Codensa', 'Banco de Bogotá', 'ADDI'].includes(grupo)
-        ? `<button class="btn-ghost redefer-btn" data-type="card_all" data-name="${grupo}" style="margin:8px 0">🔄 Reschedule all outstanding ${grupo}</button>`
+        ? `<button class="btn-ghost redefer-btn" data-type="card_all" data-name="${grupo}" style="margin:8px 0">${hunterInternalIcon('refresh-cw')} Reschedule all outstanding ${grupo}</button>`
         : (grupoRedefer[grupo] && grupoRedefer[grupo].type === 'creditor'
-          ? `<button class="btn-ghost redefer-btn" data-type="creditor" data-name="${grupoRedefer[grupo].name}" style="margin:8px 0">🔄 Reschedule the whole ${grupo}</button>`
+          ? `<button class="btn-ghost redefer-btn" data-type="creditor" data-name="${grupoRedefer[grupo].name}" style="margin:8px 0">${hunterInternalIcon('refresh-cw')} Reschedule the whole ${grupo}</button>`
           : '')) +
       '</details>';
   }).join('');
@@ -6577,6 +6577,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V225 Finance Visual Hotfix: Full debt breakdown usa iconos SVG locales banknote, x, credit-card y refresh-cw en pagos, abonos, eliminaciones y rediferidos. No modifica cálculos, saldos, datos ni medios de pago.
 V225 Layout Hotfix: Cycle conserva su icono SVG y texto en una sola línea con botón de ancho automático; en móvil la descripción de Training System ocupa su propia fila. Solo presentación, sin cambios de lógica ni datos.
 V225 Visual Hotfix: toda nueva interfaz debe usar iconos SVG locales monocromáticos de estilo Lucide mediante hunterInternalIcon, como Life Pillars; blanco y dorado según contexto. Prohibido introducir emojis Unicode decorativos nuevos, incluso en modales, botones y avisos. Preservar símbolos históricos autorizados, datos y lógica.
 V225 Gym Intelligence: conserva gym_data/gym_prefs, series e historial; RIR opcional 0–5 (NULL legacy), migración aditiva e idempotente v225_gym_rir. El nuevo static/gym_v225.js se carga antes de app.js; los gráficos combinan entradas y peso diario por fecha sin duplicar; baseline fijo protegido. Rotación optativa de sesiones completadas en gym_prefs.cycle225, se ancla al primer registro o selección manual y no reconstruye slots antiguos; REST de fin de semana intacto. Nutrición, recuperación, objetivos semanales y reportes manuales persistentes por clave/fecha en study_profile gym225_; alimentos guardan valores históricos, no se inventan porciones, RIR, diagnósticos ni calorías. Efectivas = proxy RIR 0–3 conocido, grupos primarios directos; coach local por reglas, copia manual a ChatGPT y recomendaciones pegadas explícitamente; recordatorios internos, no push. Modales y estilos Hunter existentes. Pruebas V225 SQLite y Node; integración PostgreSQL/Render y Chart.js real pendientes de validar. No altera Life, Habits, Haki, Work ni finanzas.
