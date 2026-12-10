@@ -3454,15 +3454,39 @@ function renderShopping() {
   }
 }
 
+// V225: payroll debt is already stored in detalle_items; never create a second payment obligation.
+// Use the real Colombian calendar, without the plan selector's upper bound (60 installments).
+function corpecolViajesBossState(now = new Date()) {
+  const name = 'Corpecol Viajes';
+  const matches = Object.entries(S.detalle || {})
+    .filter(([group]) => /^(Nómina|Nomina)/i.test(group))
+    .flatMap(([, items]) => items.filter(it => String(it[0]).trim() === name));
+  // Avoid counting a manually duplicated core/extra debt twice.
+  if (!matches.length || [...(S.debts || []), ...(S.extra_debts || [])]
+      .some(d => String(d.name || '').trim().toLowerCase() === name.toLowerCase())) return null;
+  const it = matches[0];
+  const initial = Math.max(Number(it[1] || 0) * Number(it[3] || 0), 0);
+  if (!initial) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Bogota', year:'numeric', month:'numeric'}).formatToParts(now);
+  const year = Number(parts.find(p => p.type === 'year').value);
+  const month = Number(parts.find(p => p.type === 'month').value);
+  const index = (year - 2026) * 12 + month - 7;
+  const row = calcItem(it, index, {esNomina:true});
+  const balance = Math.max(0, Math.min(initial, Number(row.saldo || 0)));
+  return {name, initial, balance, paid:initial - balance};
+}
+
 function renderFreedom() {
   const panel = document.getElementById('freedomPanel');
   if (!panel) return;
   const comprasGross = (S.compras || []).reduce((sum, c) => sum + (c.valor || 0), 0);
+  const payroll = corpecolViajesBossState();
   const init = (S.debts || []).reduce((s, d) => s + (d.initial || 0), 0) + comprasGross
-    + (S.extra_debts || []).reduce((s, d) => s + (d.total || 0), 0);
+    + (S.extra_debts || []).reduce((s, d) => s + (d.total || 0), 0)
+    + (payroll?.initial || 0);
   const restPlan = (S.debts || []).reduce((s, d) => s + saldoDeudaConCompras(d), 0);
   const restExtras = (S.extra_debts || []).reduce((s, d) => s + Math.max((d.total || 0) - (d.abonado || 0), 0), 0);
-  const rest = restPlan + restExtras;
+  const rest = restPlan + restExtras + (payroll?.balance || 0);
   const dmg = Math.max(init - rest, 0);
   const pct = init ? Math.min((dmg / init) * 100, 100) : 0;
 
@@ -3483,7 +3507,7 @@ function renderFreedom() {
   const enemigosVivos = (S.debts || []).filter(d =>
     saldoDeudaConCompras(d) > 0).length
     + (S.extra_debts || []).filter(d =>
-      ((d.total || 0) - (d.abonado || 0)) > 0).length;
+      ((d.total || 0) - (d.abonado || 0)) > 0).length + (payroll?.balance > 0 ? 1 : 0);
   panel.innerHTML = `
     <div class="freedom-top">
       <div>
@@ -4517,14 +4541,16 @@ function renderBoss(animate) {
     const dn = CRED_TO_DEBT[c.creditor] || c.creditor;
     return S.debts.some(d => d.name === dn) ? s + (c.valor || 0) : s;   // solo compras atadas a un jefe
   }, 0);
+  const payroll = corpecolViajesBossState();
   const init = S.debts.reduce((s, d) => s + d.initial, 0)
     + comprasBrutas
-    + (S.extra_debts || []).reduce((s, d) => s + (d.total || 0), 0);
+    + (S.extra_debts || []).reduce((s, d) => s + (d.total || 0), 0)
+    + (payroll?.initial || 0);
   // V171: remaining debt is calculated directly. Historic overpayments on a
   // base balance can no longer cancel a later card purchase.
   const restPlan = (S.debts || []).reduce((sum, d) => sum + saldoDeudaConCompras(d), 0);
   const restExtra = (S.extra_debts || []).reduce((sum, d) => sum + Math.max((d.total || 0) - (d.abonado || 0), 0), 0);
-  const rest = restPlan + restExtra;
+  const rest = restPlan + restExtra + (payroll?.balance || 0);
   const dmg = Math.max(init - rest, 0);
   animateNumber($('#bossInit'), init);
   animateNumber($('#bossDmg'), dmg);
@@ -4593,11 +4619,15 @@ function renderBoss(animate) {
   // contar derrotadas (para mostrar el logro sin saturar la lista)
   const muertasCore = S.debts.filter(d => saldoDeudaConCompras(d) <= 0).length;
   const muertasExtra = (S.extra_debts || []).filter(d => (d.total - (d.abonado || 0)) <= 0).length;
-  const totalMuertas = muertasCore + muertasExtra;
+  const totalMuertas = muertasCore + muertasExtra + (payroll && payroll.balance === 0 ? 1 : 0);
   const trofeo = totalMuertas > 0
     ? `<div class="debt-trophy">${hunterInternalIcon('trophy')} ${totalMuertas} ${totalMuertas === 1 ? 'debt defeated' : 'debts defeated'} — keep going, Kevin!</div>`
     : '';
-  const cuerpo = extraBars + coreBars;
+  const payrollBar = payroll?.balance > 0 ? `<div class="debt-item boss-bar">
+    <div class="row-between"><span>${esc(payroll.name)}</span><strong>${fmt(payroll.balance)}</strong></div>
+    <div class="mini-bar"><i style="width:${payroll.balance / payroll.initial * 100}%"></i></div>
+    <small>${fmt(payroll.paid)} de daño causado · Payroll</small></div>` : '';
+  const cuerpo = extraBars + coreBars + payrollBar;
   $('#debtList').innerHTML = trofeo + (cuerpo ||
     '<div class="debt-victory">👑 Every debt defeated. You won the war. Freedom achieved.</div>');
 
@@ -6598,6 +6628,7 @@ FORMA DE TRABAJO:
 
 V225 Modal Dismissal Hotfix: los modales no se cierran al pulsar o tocar su fondo exterior. Conservar X, Close, Cancel, acciones explícitas de confirmación/guardado y Escape donde ya existía; los desplegables y popovers no son modales y conservan su cierre exterior. Aplicar esta regla a todo modal nuevo. Sin cambios en datos ni lógica de negocio.
 V225 Gym Presentation Hotfix: elimina únicamente la etiqueta visual V225 del panel Gym intelligence y conserva el identificador técnico en reportes y protocolo. La insignia Review de Training System usa texto blanco sobre verde oscuro para contraste; no cambia el cálculo de bloques, historial ni lógica. Weekly history muestra solo el total de registros, la última fecha y View full history; el modal reutiliza MEASURES y gym_data, permite elegir cualquier fecha y conserva el borrado confirmado. Sin cambios de datos, gráficos, baseline ni cálculos.
+V225 Corpecol Viajes Boss Integration: THE DEBT y Your road to freedom incorporan exclusivamente Corpecol Viajes desde detalle_items de Nómina mediante calcItem y el mes real de America/Bogota sin límite del calendario visible. HP inicial, saldo, daño, enemigos y barra individual comparten esa fuente; no se crea deuda ni descuento adicional, ni se habilita un segundo flujo de abono. Si ya existe una deuda core/extra homónima no se suma nuevamente. Los demás créditos de nómina y la auditoría general quedan fuera de este cambio.
 V225 Corpecol Viajes Registration Repair: el alta única se intenta al arrancar y al cargar /api/state, con marcador transaccional de reparación; si falta la línea, la recupera una vez y sincroniza su registro derivado debts_v2 sin reconstruir otras deudas. Conserva una línea existente y sus pagos; no vuelve a crearla tras una eliminación posterior a la reparación. Enero 2027 se localiza en el plan real.
 V225 Corpecol Viajes Payroll Hotfix: alta única en detalle_items mediante config v225_corpecol_viajes_payroll, grupo Nómina, 60 cuotas de COP 176323, inicio enero 2027 (índice 6), total contractual de cuotas COP 10579380. Capital informado con fianza COP 8964352. Usa calcItem existente; diciembre sin cuota y enero 1/60. No altera ingresos netos, otros créditos ni historial; calendario global existente termina junio 2027 y su extensión queda pendiente.
 V225 Finance Visual Hotfix: Full debt breakdown usa iconos SVG locales banknote, x, credit-card y refresh-cw en pagos, abonos, eliminaciones y rediferidos. No modifica cálculos, saldos, datos ni medios de pago.
