@@ -1650,7 +1650,7 @@ function celebrate({ icon = '🎉', title = '', text = '', confettiOn = true }) 
   requestAnimationFrame(() => back.classList.add('show'));
   const close = () => { back.classList.remove('show'); setTimeout(() => back.remove(), 300); };
   back.querySelector('.m-ok').onclick = close;
-  back.onclick = (e) => { if (e.target === back) close(); };
+  
 }
 
 // Detecta enemigos recién derrotados comparando antes/después de un abono
@@ -1759,7 +1759,7 @@ function modal({ icon = '⚔', title = '', text = '', fields = [], okText = 'Con
     if (extra) extra.onclick = () => close('EXTRA');
     const cancel = back.querySelector('.m-cancel');
     if (cancel) cancel.onclick = () => { if (draftKey) localStorage.removeItem('lifeos_draft_' + draftKey); close(null); };
-    back.onclick = (e) => { if (e.target === back && !lockClose) close(null); };
+    
     if (draftKey && fields.length) {
       const storageKey = 'lifeos_draft_' + draftKey;
       try {
@@ -2114,7 +2114,7 @@ function openGymBlockReview() {
   const a=gymBlockAnalysis(), swaps=suggestedBlockSwaps(a), back=document.createElement('div'); back.className='modal-back doc-back';
   const rows=swaps.length?swaps.map(x=>`<label class="block-swap"><input type="checkbox" data-block-swap checked data-wd="${x.wd}" data-orig="${x.orig}" data-to="${x.to}"><span><b>${esc(EXERCISE_DB[x.from]?.n||x.from)}</b><small>→ ${esc(EXERCISE_DB[x.to]?.n||x.to)}</small></span></label>`).join(''):'<p class="hint">No stalled exercise needs replacement. Keeping the routine is a strong option.</p>';
   back.innerHTML=`<div class="modal-card doc-card gym-block-card"><div class="doc-head"><div><small>◆ TRAINING BLOCK</small><h3>Review · Week ${a.state.weeks}</h3></div><button class="doc-x">✕</button></div><div class="doc-body"><div class="block-score"><div><strong>${a.improving.length}</strong><span>improving</span></div><div><strong>${a.stable.length}</strong><span>stable</span></div><div><strong>${a.stalled.length}</strong><span>stalled</span></div></div><p class="hint">${a.sessions} training days analyzed. Nothing changes until you approve it.</p><details class="block-details"><summary>Suggested exercise changes</summary>${rows}</details><div class="block-actions"><button data-block-action="keep">Keep routine</button><button data-block-action="refresh">Apply selected changes</button><button data-block-action="deload">Start lighter week</button></div></div></div>`;
-  document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show')); const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),250)}; back.querySelector('.doc-x').onclick=close; back.onclick=e=>{if(e.target===back)close()};
+  document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show')); const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),250)}; back.querySelector('.doc-x').onclick=close; 
   back.querySelectorAll('[data-block-action]').forEach(btn=>btn.onclick=async()=>{
     const action=btn.dataset.blockAction,p=getGymPrefs();
     if(action==='keep'){p.blockReviewedStart=a.state.start;p.blockStart=hoyLocal();p.blockNumber=(+p.blockNumber||1)+1;delete p.deloadUntil;await saveGymPrefs(p);close();toast('Routine kept · new training block started');renderWorkout();return;}
@@ -2282,7 +2282,7 @@ function showWorkoutCelebration() {
   requestAnimationFrame(() => back.classList.add('show'));
   const close = () => { back.classList.remove('show'); setTimeout(() => back.remove(), 280); };
   back.querySelector('.m-ok').onclick = close;
-  back.onclick = (e) => { if (e.target === back) close(); };
+  
   setTimeout(close, 4000);
 }
 
@@ -2301,7 +2301,7 @@ function exercisePickerModal(origId, wd) {
   requestAnimationFrame(() => back.classList.add('show'));
   const close = () => { back.classList.remove('show'); setTimeout(() => back.remove(), 280); };
   back.querySelector('.doc-x').addEventListener('click', close);
-  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  
   back.querySelectorAll('[data-pick]').forEach(el => el.addEventListener('click', async () => {
     const p = getGymPrefs(); p.swaps = p.swaps || {};
     p.swaps[slotKey(wd, origId)] = el.dataset.pick;
@@ -2318,7 +2318,7 @@ document.getElementById('workoutBox')?.addEventListener('click', async (e) => {
   if(settings){
     const p=getGymPrefs(), back=document.createElement('div'); back.className='modal-back doc-back';
     back.innerHTML=`<div class="modal-card doc-card gym-settings-card"><div class="doc-head"><h3>${hunterInternalIcon('timer')} Gym timers</h3><button class="doc-x">✕</button></div><div class="doc-body"><label class="toggle-line"><span>Auto-start rest timer</span><input id="gymAutoRest" type="checkbox" ${p.autoRest!==false?'checked':''}></label><label class="toggle-line"><span>Sound at zero</span><input id="gymTimerSound" type="checkbox" ${p.timerSound!==false?'checked':''}></label><label class="toggle-line"><span>Vibration</span><input id="gymTimerVibration" type="checkbox" ${p.timerVibration!==false?'checked':''}></label><label class="toggle-line"><span>Minimize after start</span><input id="gymTimerMinimize" type="checkbox" ${p.timerMinimize===true?'checked':''}></label><p class="hint">Timed exercises use seconds. Bodyweight exercises hide kilograms unless you add weight or assistance.</p><button class="m-ok" id="gymTimerSave">Save</button></div></div>`;
-    document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show')); const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),250)}; back.querySelector('.doc-x').onclick=close; back.onclick=x=>{if(x.target===back)close()};
+    document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show')); const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),250)}; back.querySelector('.doc-x').onclick=close; 
     back.querySelector('#gymTimerSave').onclick=async()=>{p.autoRest=back.querySelector('#gymAutoRest').checked;p.timerSound=back.querySelector('#gymTimerSound').checked;p.timerVibration=back.querySelector('#gymTimerVibration').checked;p.timerMinimize=back.querySelector('#gymTimerMinimize').checked;await saveGymPrefs(p);close();toast('Gym timer settings saved');}; return;
   }
   const startTimer=e.target.closest('[data-start-ex-timer]');
@@ -2577,7 +2577,7 @@ function openGymTrainer() {
     </div></div>`;
   document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show'));
   const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),240)};
-  back.querySelector('.doc-x').onclick=close; back.addEventListener('click',e=>{if(e.target===back)close()});
+  back.querySelector('.doc-x').onclick=close; 
   back.querySelector('.trainer-help').onclick=()=>{const p=back.querySelector('.trainer-help-text');p.hidden=!p.hidden};
   back.addEventListener('click',async e=>{const b=e.target.closest('[data-trainer-action]');if(!b)return;const ok=b.dataset.trainerAction==='checkin'?await openGymWeeklyCheckin():await openGymWeightLog();if(ok){close();await load();setTimeout(openGymTrainer,180);}});
   back.addEventListener('click',e=>{const b=e.target.closest('[data-trainer-copy]');if(!b)return;b.dataset.trainerCopy==='activation'?gymCopyPrompt(gymTrainerActivationPrompt(),'Trainer prompt'):(close(),gym225OpenReports())});
@@ -2733,7 +2733,7 @@ function docModal(title, html) {
   requestAnimationFrame(() => back.classList.add('show'));
   const close = () => { back.classList.remove('show'); setTimeout(() => back.remove(), 280); };
   back.querySelector('.doc-x').addEventListener('click', close);
-  back.addEventListener('click', (e) => { if (e.target === back) close(); });
+  
   document.addEventListener('keydown', function esc(ev) { if (ev.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
 }
 const GYM_MANUAL_HTML = `
@@ -3061,7 +3061,6 @@ function openShoppingModal() {
   if (!document.getElementById('shopBackdrop')) {
     const bd = document.createElement('div');
     bd.id = 'shopBackdrop';
-    bd.onclick = closeShoppingModal;
     document.body.appendChild(bd);
   }
   panel.classList.add('as-modal');
@@ -3089,7 +3088,6 @@ function openTodoModal() {
     const bd = document.createElement('div');
     bd.id = 'todoBackdrop';
     bd.className = 'shop-backdrop-like';
-    bd.onclick = closeTodoModal;
     document.body.appendChild(bd);
   }
   panel.classList.add('as-modal');
@@ -6598,6 +6596,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
+V225 Modal Dismissal Hotfix: los modales no se cierran al pulsar o tocar su fondo exterior. Conservar X, Close, Cancel, acciones explícitas de confirmación/guardado y Escape donde ya existía; los desplegables y popovers no son modales y conservan su cierre exterior. Aplicar esta regla a todo modal nuevo. Sin cambios en datos ni lógica de negocio.
 V225 Gym Presentation Hotfix: elimina únicamente la etiqueta visual V225 del panel Gym intelligence y conserva el identificador técnico en reportes y protocolo. La insignia Review de Training System usa texto blanco sobre verde oscuro para contraste; no cambia el cálculo de bloques, historial ni lógica. Weekly history muestra solo el total de registros, la última fecha y View full history; el modal reutiliza MEASURES y gym_data, permite elegir cualquier fecha y conserva el borrado confirmado. Sin cambios de datos, gráficos, baseline ni cálculos.
 V225 Corpecol Viajes Payroll Hotfix: alta única en detalle_items mediante config v225_corpecol_viajes_payroll, grupo Nómina, 60 cuotas de COP 176323, inicio enero 2027 (índice 6), total contractual de cuotas COP 10579380. Capital informado con fianza COP 8964352. Usa calcItem existente; diciembre sin cuota y enero 1/60. No altera ingresos netos, otros créditos ni historial; calendario global existente termina junio 2027 y su extensión queda pendiente.
 V225 Finance Visual Hotfix: Full debt breakdown usa iconos SVG locales banknote, x, credit-card y refresh-cw en pagos, abonos, eliminaciones y rediferidos. No modifica cálculos, saldos, datos ni medios de pago.
@@ -7802,7 +7801,7 @@ function courseSkillsModal({title, career, step=0, selected=[]}) {
       back.querySelector('.m-cancel').onclick=()=>close(null); back.querySelector('.m-skip').onclick=()=>close([]); back.querySelector('.m-ok').onclick=()=>close([...chosen.values()]);
     };
     const close=val=>{back.classList.remove('show');setTimeout(()=>{back.remove();if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-open');},220);resolve(val);};
-    document.body.appendChild(back);document.body.classList.add('modal-open');draw();requestAnimationFrame(()=>back.classList.add('show'));back.onclick=e=>{if(e.target===back)close(null);};
+    document.body.appendChild(back);document.body.classList.add('modal-open');draw();requestAnimationFrame(()=>back.classList.add('show'));
   });
 }
 
@@ -9185,7 +9184,7 @@ function openWishlistEmojiPicker(dreamId) {
   const results = backdrop.querySelector('.wish-emoji-results');
   search.addEventListener('input', () => { results.innerHTML = wishlistEmojiGridMarkup(search.value); });
   backdrop.addEventListener('click', async event => {
-    if (event.target === backdrop || event.target.closest('[data-wish-feature-close]')) { closeWishlistFeatureModal(); return; }
+    if (event.target.closest('[data-wish-feature-close]')) { closeWishlistFeatureModal(); return; }
     const selected = event.target.closest('[data-wish-emoji-value]');
     const clear = event.target.closest('[data-wish-emoji-clear]');
     if (!selected && !clear) return;
@@ -9209,7 +9208,7 @@ function openWishlistPillarsModal() {
   backdrop.className = 'wish-feature-backdrop';
   backdrop.innerHTML = `<section class="wish-feature-modal wish-pillars-modal" role="dialog" aria-modal="true" aria-labelledby="wish-pillars-title"><header class="wish-feature-head"><div><small class="wish-feature-kicker">HUNTER FRAMEWORK · LIFE PILLARS</small><h3 id="wish-pillars-title">The 10 pillars of life</h3><p>Use these areas as a compass for a balanced life. They are principles, not habits or points.</p></div><button type="button" class="wish-feature-close" data-wish-feature-close aria-label="Close">✕</button></header><div class="wish-feature-body"><div class="wish-pillars-grid">${WISHLIST_PILLARS.map(([emoji,name,description],index) => `<article class="wish-pillar-card"><span class="wish-pillar-number">${String(index+1).padStart(2,'0')}</span><div><div class="wish-pillar-emoji">${hunterInternalIcon(HUNTER_PILLAR_ICONS[name])||esc(emoji)}</div><h4>${esc(name)}</h4><p>${esc(description)}</p></div></article>`).join('')}</div></div></section>`;
   document.body.appendChild(backdrop);
-  backdrop.addEventListener('click', event => { if (event.target === backdrop || event.target.closest('[data-wish-feature-close]')) closeWishlistFeatureModal(); });
+  backdrop.addEventListener('click', event => { if (event.target.closest('[data-wish-feature-close]')) closeWishlistFeatureModal(); });
   backdrop._wishEscapeHandler = event => { if (event.key === 'Escape') closeWishlistFeatureModal(); };
   document.addEventListener('keydown', backdrop._wishEscapeHandler);
 }
@@ -9597,7 +9596,7 @@ function openAnimeDetails(id) {
   const close = () => { back.classList.remove('show'); setTimeout(()=>{back.remove();if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-open');previous?.focus?.();},240); };
   document.body.appendChild(back); document.body.classList.add('modal-open'); requestAnimationFrame(()=>back.classList.add('show'));
   back.querySelector('.anime-detail-close').onclick = close;
-  back.onclick = e => { if (e.target === back) close(); };
+  
 }
 async function searchAnimeCovers(query) {
   try {
@@ -9615,7 +9614,7 @@ function pickAnimeCover(query, { allowNoCover = true } = {}) {
     back.innerHTML = `<div class="modal-card anime-cover-card"><div class="anime-cover-head"><div><span>COVER SEARCH</span><h3>${esc(query)}</h3></div><button type="button" class="anime-detail-close">✕</button></div><div class="anime-cover-loading">Searching archive…</div></div>`;
     const close = val => { back.classList.remove('show'); setTimeout(()=>{back.remove();if(!document.querySelector('.modal-back'))document.body.classList.remove('modal-open');previous?.focus?.();},240); resolve(val); };
     document.body.appendChild(back); document.body.classList.add('modal-open'); requestAnimationFrame(()=>back.classList.add('show'));
-    back.querySelector('.anime-detail-close').onclick=()=>close(null); back.onclick=e=>{if(e.target===back)close(null);};
+    back.querySelector('.anime-detail-close').onclick=()=>close(null); 
     try {
       const results = await searchAnimeCovers(query);
       const body = back.querySelector('.anime-cover-loading');
