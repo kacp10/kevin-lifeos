@@ -4988,3 +4988,14 @@ body.hunter-profile-open {
 .gym-hunter-bar > button[data-g225-cycle]{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:auto;height:auto;min-height:32px;padding:5px 10px;border-radius:999px;white-space:nowrap;font-size:.75rem;line-height:1.2;color:var(--txt)}
 .gym-hunter-bar > button[data-g225-cycle] .hunter-inline-icon{width:16px;height:16px;flex:0 0 16px;margin:0;vertical-align:middle}
 @media(max-width:600px){.gym-hunter-bar > button[data-g225-cycle]{min-height:44px}.gym-hunter-bar > small{order:4;flex:0 0 100%;width:100%;margin-left:0;white-space:normal}}
+
+/* V225 Weekly history: compact summary and responsive date detail. */
+.gym-history-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0;font-size:.82rem;color:var(--txt)}
+.gym-history-summary small{color:var(--mut);font-size:.76rem}
+.gym-history-summary .btn-mini,.gym-history-actions .btn-mini{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;color:var(--txt);white-space:normal}
+.gym-history-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.gym-history-metrics>div{border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0;background:rgba(255,255,255,.025)}
+.gym-history-metrics span{display:block;color:var(--mut);font-size:.75rem;margin-bottom:5px}
+.gym-history-metrics strong{font-size:.95rem;color:var(--txt);overflow-wrap:anywhere}
+.gym-history-actions{display:flex;justify-content:flex-end;margin-top:12px}
+@media(max-width:420px){.gym-history-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gym-history-summary .btn-mini{min-height:44px}.gym-history-summary{gap:8px}}

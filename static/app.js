@@ -2656,15 +2656,9 @@ function renderGym() {
     }).join('') || '<p class="hint">Log some measurements to see your changes here.</p>';
   }
 
-  // historial
+  // historial: resumen compacto; los registros completos viven en un modal.
   const hBox = document.getElementById('gymHistory');
-  if (!entries.length) {
-    hBox.innerHTML = '<p class="hint">Your weekly entries will appear here.</p>';
-  } else {
-    hBox.innerHTML = `<table class="table"><thead><tr><th>Date</th>${MEASURES.map(m => `<th>${m.label}</th>`).join('')}<th></th></tr></thead><tbody>${
-      entries.slice().reverse().map(e => `<tr><td>${e.date}</td>${MEASURES.map(m => `<td>${e[m.key] != null ? e[m.key] : '—'}</td>`).join('')}<td><button class="del-x" data-gym-del="${e.date}" title="Delete">✕</button></td></tr>`).join('')
-    }</tbody></table>`;
-  }
+  renderGymHistorySummary(hBox, entries);
 
   // guía compacta: el detalle vive en un modal para no ocupar la pantalla
   document.getElementById('gymHelp').innerHTML = `<button class="gym-measure-help" id="gymMeasureHelpBtn"><span>📏 Measurement guide</span><b>?</b></button>`;
@@ -2821,15 +2815,42 @@ document.getElementById('gymGoal')?.addEventListener('click', async (e) => {
   }
 });
 
-document.getElementById('gymHistory')?.addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-gym-del]');
-  if (!b) return;
-  if (!await confirmModal('Delete entry', `Delete the measurements from <b>${b.dataset.gymDel}</b>?`)) return;
-  const g = getGym();
-  g.entries = (g.entries || []).filter(x => x.date !== b.dataset.gymDel);
-  await saveGym(g);
-  toast('Entry deleted');
-  load();
+function renderGymHistorySummary(box, entries) {
+  if (!entries.length) {
+    box.innerHTML = '<p class="hint">Your weekly entries will appear here.</p>';
+    return;
+  }
+  box.innerHTML = `<div class="gym-history-summary"><span>${entries.length} ${entries.length===1?'record':'records'} <small>· Latest ${esc(entries.at(-1).date)}</small></span><button type="button" class="btn-mini ghost" data-gym-history-open>${hunterInternalIcon('history')} View full history</button></div>`;
+}
+function openGymHistory() {
+  const history = () => (getGym().entries || []).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const d = g225modal('Weekly history', '<div class="gym-history-detail"></div>');
+  const body = d.body.querySelector('.gym-history-detail');
+  const draw = (date) => {
+    const rows = history();
+    const entry = rows.find(e=>e.date===date) || rows[0];
+    if (!entry) { body.innerHTML='<p class="hint">Your weekly entries will appear here.</p>'; return; }
+    body.innerHTML = `<label class="g225-field"><span>Measurement date · ${rows.length} ${rows.length===1?'record':'records'}</span><select data-gym-history-date>${rows.map(e=>`<option value="${esc(e.date)}" ${e.date===entry.date?'selected':''}>${esc(e.date)}</option>`).join('')}</select></label><div class="gym-history-metrics">${MEASURES.map(m=>`<div><span>${esc(m.label)}</span><strong>${entry[m.key]!=null?`${esc(entry[m.key])} ${esc(m.unit)}`:'—'}</strong></div>`).join('')}</div><div class="gym-history-actions"><button type="button" class="btn-mini ghost" data-gym-del="${esc(entry.date)}">${hunterInternalIcon('trash-2')} Delete entry</button></div>`;
+  };
+  body.addEventListener('change', e=>{if(e.target.matches('[data-gym-history-date]')){draw(e.target.value);body.querySelector('[data-gym-history-date]')?.focus();}});
+  body.addEventListener('click', e=>{
+    const b=e.target.closest('[data-gym-del]');
+    if(!b)return;
+    const date=b.dataset.gymDel;
+    g225busy(b,async()=>{
+      if(!await confirmAction({icon:hunterInternalIcon('triangle-alert'),title:'Delete entry',text:`Delete the measurements from <b>${esc(date)}</b>?`,okText:'Yes, do it',danger:true}))return;
+      const g=getGym();
+      g.entries=(g.entries||[]).filter(x=>x.date!==date);
+      await saveGym(g);
+      toast('Entry deleted');
+      await load();
+      if(d.back.isConnected)draw();
+    });
+  });
+  draw();
+}
+document.getElementById('gymHistory')?.addEventListener('click', e=>{
+  if(e.target.closest('[data-gym-history-open]'))openGymHistory();
 });
 
 // Convierte las tablas más densas en tarjetas legibles solo en móvil.
@@ -6577,7 +6598,7 @@ FORMA DE TRABAJO:
 - Después espera mi solicitud concreta.
 - Para cada solicitud, inspecciona el código relacionado, aplica solo el cambio autorizado, valida que no dañaste otras funciones y entrega únicamente los archivos completos modificados con el formato indicado.
 
-V225 Gym Presentation Hotfix: elimina únicamente la etiqueta visual V225 del panel Gym intelligence y conserva el identificador técnico en reportes y protocolo. La insignia Review de Training System usa texto blanco sobre verde oscuro para contraste; no cambia el cálculo de bloques, historial ni lógica. Weekly history permanece intacto hasta decidir su presentación.
+V225 Gym Presentation Hotfix: elimina únicamente la etiqueta visual V225 del panel Gym intelligence y conserva el identificador técnico en reportes y protocolo. La insignia Review de Training System usa texto blanco sobre verde oscuro para contraste; no cambia el cálculo de bloques, historial ni lógica. Weekly history muestra solo el total de registros, la última fecha y View full history; el modal reutiliza MEASURES y gym_data, permite elegir cualquier fecha y conserva el borrado confirmado. Sin cambios de datos, gráficos, baseline ni cálculos.
 V225 Corpecol Viajes Payroll Hotfix: alta única en detalle_items mediante config v225_corpecol_viajes_payroll, grupo Nómina, 60 cuotas de COP 176323, inicio enero 2027 (índice 6), total contractual de cuotas COP 10579380. Capital informado con fianza COP 8964352. Usa calcItem existente; diciembre sin cuota y enero 1/60. No altera ingresos netos, otros créditos ni historial; calendario global existente termina junio 2027 y su extensión queda pendiente.
 V225 Finance Visual Hotfix: Full debt breakdown usa iconos SVG locales banknote, x, credit-card y refresh-cw en pagos, abonos, eliminaciones y rediferidos. No modifica cálculos, saldos, datos ni medios de pago.
 V225 Layout Hotfix: Cycle conserva su icono SVG y texto en una sola línea con botón de ancho automático; en móvil la descripción de Training System ocupa su propia fila. Solo presentación, sin cambios de lógica ni datos.
