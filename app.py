@@ -28,7 +28,7 @@ import db_layer
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, 'lifeos.db')
-VERSION = 225  # V225 Gym Intelligence
+VERSION = 226  # V226 Gym Data Quality
 CHECKPOINT_RETENTION_DAYS = 1
 _last_checkpoint_cleanup_day = None
 app = Flask(__name__)
@@ -639,6 +639,10 @@ def ensure_gym_rir_schema(con):
         con.execute('ALTER TABLE gym_sets ADD COLUMN IF NOT EXISTS rir INTEGER DEFAULT NULL')
     elif not any(r['name'] == 'rir' for r in con.execute('PRAGMA table_info(gym_sets)')):
         con.execute('ALTER TABLE gym_sets ADD COLUMN rir INTEGER DEFAULT NULL')
+    if db_layer.IS_PG:
+        con.execute('ALTER TABLE gym_sets ADD COLUMN IF NOT EXISTS set_type TEXT DEFAULT NULL')
+    elif not any(r['name'] == 'set_type' for r in con.execute('PRAGMA table_info(gym_sets)')):
+        con.execute('ALTER TABLE gym_sets ADD COLUMN set_type TEXT DEFAULT NULL')
     con.commit()
 
 
@@ -913,6 +917,7 @@ def init_db():
     ''')
     ensure_gym_rir_schema(con)
     apply_migration(con, 'v225_gym_rir', 'Optional RIR for gym sets; historical values remain unknown')
+    apply_migration(con, 'v226_gym_set_type', 'Optional work/warmup classification; historical values remain unknown')
     # V117: fecha de finalización para retirar hitos completados después de 24 horas.
     try:
         con.execute("SELECT completed_at FROM goal_checkpoints LIMIT 1")
@@ -2216,6 +2221,12 @@ def cleanup_completed_goal_checkpoints():
 def state():
     cleanup_completed_goal_checkpoints()
     d = db()
+    # V226: repair gym schema before finance operations, never mid-transaction.
+    try:
+        d.execute('SELECT rir, set_type FROM gym_sets LIMIT 0')
+    except Exception:
+        d.rollback()
+        ensure_gym_rir_schema(d)
     # V199: repair Wishlist planning columns before Wishlist is serialized.
     ensure_wishlist_target_year_schema(d)
     # V202: legacy Skincare normalization is best-effort. It must never block
@@ -5882,6 +5893,55 @@ def profile_set():
     return jsonify(ok=True)
 
 
+def gym_food_search_rows(payload):
+    rows = []
+    if not isinstance(payload, dict) or not isinstance(payload.get('foods'), list):
+        return rows
+    for food in payload['foods']:
+        if not isinstance(food, dict):
+            continue
+        nutrients = food.get('foodNutrients') or []
+        if not isinstance(nutrients, list):
+            continue
+        def amount(number, unit):
+            for n in nutrients:
+                if not isinstance(n, dict):
+                    continue
+                if str(n.get('nutrientNumber')) == number and str(n.get('unitName', '')).upper() == unit:
+                    try:
+                        v = float(n['value'])
+                        if math.isfinite(v):
+                            return v
+                    except (ValueError, TypeError, KeyError):
+                        pass
+            return None
+        protein, kcal = amount('203', 'G'), amount('208', 'KCAL')
+        if protein is None or kcal is None or not (0 <= protein <= 100 and 0 <= kcal <= 900 and protein*4 <= kcal+5):
+            continue
+        rows.append(dict(name=str(food.get('description', ''))[:100], protein=protein, kcal=kcal,
+                         portion=100, source='USDA FoodData Central '+str(food.get('fdcId', '')), fdcId=food.get('fdcId')))
+    return rows
+
+
+@app.get('/api/gym/food-search')
+def gym_food_search():
+    query = request.args.get('q', '').strip()
+    if not 2 <= len(query) <= 100:
+        return jsonify(error='Enter 2–100 characters'), 400
+    key = os.environ.get('USDA_FDC_API_KEY', '').strip()
+    if not key:
+        return jsonify(error='USDA_FDC_API_KEY is not configured'), 503
+    url = 'https://api.nal.usda.gov/fdc/v1/foods/search?' + urllib.parse.urlencode({'api_key': key})
+    payload = json.dumps({'query': query, 'dataType': ['SR Legacy', 'Survey (FNDDS)'], 'pageSize': 15}).encode()
+    try:
+        req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'}, method='POST')
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = json.loads(response.read(1000000))
+        return jsonify(foods=gym_food_search_rows(data))
+    except (OSError, ValueError, TypeError):
+        return jsonify(error='USDA search temporarily unavailable'), 502
+
+
 @app.post('/api/gym/set')
 def gym_set_add():
     j = request.json or {}
@@ -5909,18 +5969,21 @@ def gym_set_add():
         rir = parse_gym_rir(j.get('rir'))
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
+    set_type = j.get('set_type')
+    if set_type not in (None, 'work', 'warmup'):
+        return jsonify(error='Invalid set type'), 400
     created = datetime.now().isoformat()
     try:
         con = db()
         # No ALTER on normal requests; repair only a partially migrated schema.
         try:
-            con.execute('SELECT rir FROM gym_sets LIMIT 0')
+            con.execute('SELECT rir, set_type FROM gym_sets LIMIT 0')
         except Exception:
             con.rollback()
             ensure_gym_rir_schema(con)
         con.execute(
-            'INSERT INTO gym_sets (date, exercise, weight, reps, created, rir) VALUES (?,?,?,?,?,?)',
-            (d, ex, weight, reps, created, rir))
+            'INSERT INTO gym_sets (date, exercise, weight, reps, created, rir, set_type) VALUES (?,?,?,?,?,?,?)',
+            (d, ex, weight, reps, created, rir, set_type))
         # recuperar el id de forma portable (SQLite y Postgres), antes del commit
         row = con.execute(
             'SELECT id FROM gym_sets WHERE date=? AND exercise=? AND created=? ORDER BY id DESC',

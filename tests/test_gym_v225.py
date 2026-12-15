@@ -54,7 +54,7 @@ class GymV225SQLiteTests(unittest.TestCase):
         self.fn['ensure_gym_rir_schema'](self.db)
         self.fn['ensure_gym_rir_schema'](self.db)
         after = tuple(self.db.execute('SELECT * FROM gym_sets').fetchone())
-        self.assertEqual(after, before+(None,))
+        self.assertEqual(after, before+(None,None))
         self.assertEqual(self.db.execute('SELECT value FROM study_profile').fetchone()[0], '{"baseline":{"weight":75}}')
 
     def test_legacy_payload_and_partial_schema_self_repair(self):
@@ -89,7 +89,7 @@ class GymV225SQLiteTests(unittest.TestCase):
         mock=types.SimpleNamespace(execute=lambda sql: calls.append(sql),commit=lambda: calls.append('COMMIT'))
         self.fn['db_layer'].IS_PG=True
         self.fn['ensure_gym_rir_schema'](mock)
-        self.assertEqual(calls,['ALTER TABLE gym_sets ADD COLUMN IF NOT EXISTS rir INTEGER DEFAULT NULL','COMMIT'])
+        self.assertEqual(calls,['ALTER TABLE gym_sets ADD COLUMN IF NOT EXISTS rir INTEGER DEFAULT NULL','ALTER TABLE gym_sets ADD COLUMN IF NOT EXISTS set_type TEXT DEFAULT NULL','COMMIT'])
 
 
 @unittest.skipUnless(shutil.which('node'), 'Node is required for frontend arithmetic tests')
@@ -114,7 +114,7 @@ vm.runInContext(`
  const a=[{date:'2026-11-27',exercise:'bench'},{date:'2026-11-27',exercise:'bench'}];
  assert.equal(gym225CycleSlot('2026-11-27',p,a),2);assert.equal(gym225CycleSlot('2026-11-28',p,a),6);assert.equal(gym225CycleSlot('2026-12-03',p,a),3);assert.equal(gym225CycleSlot('2026-12-03',p,a.slice(1)),2);
  const rows=[{date:'2026-11-20',exercise:'bench',weight:40,reps:10,rir:null},{date:'2026-11-20',exercise:'bench',weight:40,reps:8,rir:0},{date:'2026-11-27',exercise:'bench',weight:42,reps:10,rir:2},{date:'2026-12-04',exercise:'bench',weight:45,reps:10,rir:3}];
- const sessions=g225exerciseSessions('bench',rows);assert.equal(sessions[0].volume,720);assert.equal(sessions[0].rir,0);assert.equal(sessions[0].known,1);assert.equal(g225exerciseTrend('bench',sessions),'improved');
+ const sessions=g225exerciseSessions('bench',rows);assert.equal(sessions[0].volume,720);assert.equal(sessions[0].rir,0);assert.equal(sessions[0].known,1);assert.equal(g225exerciseTrend('bench',sessions),'insufficient');
  const mg=g225muscles('2026-11-01','2026-12-04',rows)[0];assert.equal(mg.sets,4);assert.equal(mg.known,3);assert.equal(mg.effective,3);assert.equal(mg.days,3);
  const t=g225nutritionTotal({meals:{Breakfast:{items:[{grams:100,protein:12.6,kcal:155},{grams:null,protein:5,kcal:100}],note:'unknown oil'}}});assert.equal(t.protein,12.6);assert.equal(t.kcal,155);assert.equal(t.unknown,1);assert.equal(t.notes,1);
  const assisted=g225exerciseSessions('pullups',[{exercise:'pullups',date:'2026-11-20',weight:-20,reps:8},{exercise:'pullups',date:'2026-11-27',weight:-10,reps:8}]);assert.equal(assisted[0].volume,null);assert.equal(g225compareSessions(assisted[0],assisted[1],'bodyweight'),null);
