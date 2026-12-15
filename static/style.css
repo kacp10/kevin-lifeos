@@ -5011,3 +5011,16 @@ body.hunter-profile-open {
 .studio-icon-gallery button:focus-visible,.studio-icon-trigger:focus-visible{outline:2px solid #d3af66;outline-offset:2px;}
 .studio-icon-gallery .hunter-inline-icon,.studio-icon-trigger>.hunter-inline-icon{width:21px;height:21px;flex:none;}
 .studio-icon-gallery small{font-size:9px;line-height:1;}
+
+/* V225 Life Activity Studio alignment: local reset of modal input margins. */
+.studio-root .studio-controls{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1.2fr) 38px 38px;gap:6px;align-items:end;}
+.studio-root .studio-controls>label{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;min-width:0;line-height:1.2;}
+.studio-root .studio-controls>label>input,.studio-root .studio-controls>label>.studio-icon-trigger,.studio-root .studio-controls>button[data-studio-move]{box-sizing:border-box;height:38px;min-height:38px;margin:0;}
+.studio-root .studio-controls>button[data-studio-move]{display:flex;align-items:center;justify-content:center;width:100%;padding:0;}
+@media(max-width:600px){
+  .studio-root .studio-controls{grid-template-columns:repeat(2,minmax(0,1fr)) 44px 44px;}
+  .studio-root .studio-controls>label:first-child{grid-column:1/3;}
+  .studio-root .studio-controls>label:nth-child(2){grid-column:3/5;}
+  .studio-root .studio-controls>label:nth-child(3){grid-column:1/3;}
+  .studio-root .studio-controls>label>input,.studio-root .studio-controls>label>.studio-icon-trigger,.studio-root .studio-controls>button[data-studio-move]{height:44px;min-height:44px;}
+}
