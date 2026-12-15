@@ -4999,3 +4999,15 @@ body.hunter-profile-open {
 .gym-history-metrics strong{font-size:.95rem;color:var(--txt);overflow-wrap:anywhere}
 .gym-history-actions{display:flex;justify-content:flex-end;margin-top:12px}
 @media(max-width:420px){.gym-history-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gym-history-summary .btn-mini{min-height:44px}.gym-history-summary{gap:8px}}
+
+/* V225 Life Activity Studio — local SVG icon gallery */
+.studio-controls .studio-icon-trigger{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:38px;margin:0;box-sizing:border-box;}
+.studio-icon-trigger>span{display:flex;align-items:center;transition:transform .15s ease;}
+.studio-icon-trigger[aria-expanded=true]>span{transform:rotate(90deg);}
+.studio-icon-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;min-width:0;padding:7px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(0,0,0,.12);}
+.studio-icon-gallery[hidden]{display:none!important;}
+.studio-icon-gallery button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:44px;padding:5px;}
+.studio-icon-gallery button[aria-pressed=true]{background:rgba(211,175,102,.13);}
+.studio-icon-gallery button:focus-visible,.studio-icon-trigger:focus-visible{outline:2px solid #d3af66;outline-offset:2px;}
+.studio-icon-gallery .hunter-inline-icon,.studio-icon-trigger>.hunter-inline-icon{width:21px;height:21px;flex:none;}
+.studio-icon-gallery small{font-size:9px;line-height:1;}
