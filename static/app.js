@@ -6641,6 +6641,7 @@ V225 Visual Hotfix: toda nueva interfaz debe usar iconos SVG locales monocromát
 V226 Gym Data Quality: catálogo agrupado y ampliado con estimaciones, unidades/porciones normalizadas a 100g, búsqueda USDA FoodData Central por servidor (USDA_FDC_API_KEY) y selección manual; preserva snapshots nutricionales, aplica corrección de lectura solo a firmas erróneas exactas de Pollo sudado/Huevo revuelto/Carne de cerdo frita, revisiones manuales explícitas por firma, días parciales no se interpretan como ingesta completa. set_type NULL/work/warmup (ALTER idempotente); sin cambiar series antiguas. RIR comparable por serie, misma cantidad de series, comparación a igual carga o e1RM en rango 1–12, excluir récords >40 reps hasta confirmar; sin asumir técnica/equipo. Plan diario congelado al primer registro o Save today's plan, cumplimiento por ejercicio y músculo solo con planes guardados. Medidas inusuales según intervalo se confirman por par exacto antes de clasificar; gráficos conservan puntos originales, medias excluyen pendientes. Recovery separa caminata, fuerza y otra actividad; legacy permanece sin inferir tipo. Reportes previos congelados, comparación nutricional V226 no usa promedios legacy. No inventar planes históricos ni RIR; modales sin cierre exterior y SVG locales. V225 finanzas/Studio conservados; despliegue PostgreSQL y API real requieren validación.
 V225 Gym Intelligence: conserva gym_data/gym_prefs, series e historial; RIR opcional 0–5 (NULL legacy), migración aditiva e idempotente v225_gym_rir. El nuevo static/gym_v225.js se carga antes de app.js; los gráficos combinan entradas y peso diario por fecha sin duplicar; baseline fijo protegido. Rotación optativa de sesiones completadas en gym_prefs.cycle225, se ancla al primer registro o selección manual y no reconstruye slots antiguos; REST de fin de semana intacto. Nutrición, recuperación, objetivos semanales y reportes manuales persistentes por clave/fecha en study_profile gym225_; alimentos guardan valores históricos, no se inventan porciones, RIR, diagnósticos ni calorías. Efectivas = proxy RIR 0–3 conocido, grupos primarios directos; coach local por reglas, copia manual a ChatGPT y recomendaciones pegadas explícitamente; recordatorios internos, no push. Modales y estilos Hunter existentes. Pruebas V225 SQLite y Node; integración PostgreSQL/Render y Chart.js real pendientes de validar. No altera Life, Habits, Haki, Work ni finanzas.
 V225 Life Activity Studio Icon Picker: el selector Icon muestra una galería compacta de SVG locales monocromáticos, con nombres solo accesibles por tooltip/lector de pantalla, selección dorada y opción Auto. Amplía el catálogo con estudio, portátil, idiomas, conversación, programación y datos; conserva todas las claves antiguas, borrador, guardado por fecha, plantillas, REST y Recovery. No cambia esquema ni otros módulos.
+V226 Life Activity Studio Persistent Icons: las actividades recurrentes usan studio.icons por clave estable en time_overrides; las actividades extra de fecha única mantienen su icono por fecha. Auto explícito prevalece sobre iconos antiguos; si no hay preferencia permanente se recupera el icono válido de la fecha planificada más reciente sin reescribir historial. Las plantillas y los cambios de hora/minutos no sobrescriben iconos permanentes. Guardar/Cancelar y protección de REST/Work/Recovery conservan su flujo; sin migración de esquema.
 V225 Life Activity Studio Alignment: Time, Minutes, Icon y botones de orden comparten altura y alineación; en móvil se organizan en dos filas simétricas. Se neutraliza el margen inferior heredado de los inputs solo en Studio; galería SVG, datos y eventos intactos.
 V224 Life Activity Studio: planificador de siete días, duración estimada, iconos locales y plantillas de actividades existentes; ajustes por fecha en time_overrides (studio.dates/templates), sin alterar IDs, checks, hábitos ni Recovery/REST. Work, REST y Recovery protegidos. Restauración conserva flujo permanente original con advertencia.
 V223 Custom Banking Studio: doce colores, vista previa y logotipos locales o raster personalizados optimizados a 128 px; metadatos visuales por tarjeta en study_profile (bank_visual_v223_), creación atómica y edición de apariencia independiente del saldo. PNG/JPEG/WebP validados y recodificados en backend mediante Pillow; sin migraciones ni escrituras en disco de Render. Mantener rutas de pago y rachas; no ampliar medios admitidos en Shopping/Services.
@@ -8158,7 +8159,36 @@ function studioIconPicker(a,m){
   const choices=['',...STUDIO_ICONS].map(key=>`<button type="button" data-studio-icon-choice="${key}" aria-label="${esc(studioIconLabel(key))}" title="${esc(studioIconLabel(key))}" aria-pressed="${key===selected}">${hunterInternalIcon(key||studioDefaultIcon(a))}${key===''?'<small>Auto</small>':''}</button>`).join('');
   return {trigger:`<label>Icon<button type="button" class="studio-icon-trigger" data-studio-icon-toggle aria-expanded="false" aria-label="Choose icon: ${esc(studioIconLabel(selected))}" title="${esc(studioIconLabel(selected))}">${preview}<span aria-hidden="true">${hunterInternalIcon('chevron-right')}</span></button></label>`,gallery:`<div class="studio-icon-gallery" data-studio-icon-gallery hidden role="group" aria-label="Choose activity icon">${choices}</div>`};
 }
-function studioMeta(o,iso,key){return o.studio?.dates?.[iso]?.[key]||{};}
+// V226: recurring activity icons are preferences by stable activity key, not by date.
+function studioRecurringIcon(key){
+  if(key.startsWith('extra_')){
+    const extra=(S.routine_extra||[]).find(x=>String(x.id)===key.slice(6));
+    return !!extra&&!extra.day;
+  }
+  return !key.startsWith('recovery_');
+}
+function studioValidIcon(key){return key===''||STUDIO_ICONS.includes(key);}
+function studioMeta(o,iso,key){
+  const dated=o.studio?.dates?.[iso]?.[key]||{};
+  if(!studioRecurringIcon(key))return dated;
+  const permanent=o.studio?.icons?.[key];
+  if(studioValidIcon(permanent))return {...dated,icon:permanent};
+  // Recover old selections without rewriting dates. Latest planned date wins when legacy choices differ.
+  const dates=o.studio?.dates||{};
+  for(const day of Object.keys(dates).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse()){
+    const icon=dates[day]?.[key]?.icon;
+    if(studioValidIcon(icon))return {...dated,icon};
+  }
+  return dated;
+}
+function studioSetIcon(o,iso,key,icon){
+  if(iso<hoyLocal()||!studioValidIcon(icon))return;
+  if(studioRecurringIcon(key)){
+    o.studio??={};o.studio.icons??={};o.studio.icons[key]=icon;
+  }else{
+    studioSet(o,iso,key,{...studioMeta(o,iso,key),icon},'');
+  }
+}
 function studioTime(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?`${m[1].padStart(2,'0')}:${m[2]}`:'';}
 function studioEditable(a,rest){return !rest&&!a.work&&!a.recoveryId&&a.key!=='dormir';}
 function studioTitle(a,meta){return STUDIO_ICONS.includes(meta.icon)?hunterInternalIcon(meta.icon)+' '+esc(a.title):hunterActivityTitle(a.title);}
@@ -8167,7 +8197,12 @@ function studioCategory(a){return a.work?'Work':a.key==='ingles'||a.key==='estud
 function studioSet(o,iso,key,meta,time){
   if(iso<hoyLocal())return;
   o.studio??={};o.studio.dates??={};o.studio.dates[iso]??={};
-  o.studio.dates[iso][key]=meta;
+  if(studioRecurringIcon(key)){
+    // Time/minutes/templates must not copy inherited icons into dated metadata or overwrite old choices.
+    const previous=o.studio.dates[iso][key]||{};
+    const {icon:ignoredIcon,...rest}=meta;
+    o.studio.dates[iso][key]={...rest,...(Object.prototype.hasOwnProperty.call(previous,'icon')?{icon:previous.icon}:{})};
+  }else o.studio.dates[iso][key]=meta;
   if(time){o.day??={};o.day[`${iso}|${key}`]=time;}
 }
 async function openActivityStudio(){
@@ -8191,10 +8226,10 @@ async function openActivityStudio(){
     const overview=tab==='week'?`<div class="studio-week">${dates.map(d=>{const p=lifeRoutinePlan(d,weekdayFromISO(d),draft);const n=p.lista.reduce((sum,a)=>sum+(Number(studioMeta(draft,d,a.key).minutes)||0),0);return `<button type="button" data-studio-date="${d}" aria-pressed="${iso===d}"><strong>${esc(DIAS[weekdayFromISO(d)])}</strong><small>${p.rest?'REST':n+' min'}</small></button>`;}).join('')}</div>`:'';
     root.innerHTML=`<div class="studio-tabs">${tabs.map(([k,l])=>`<button type="button" data-studio-tab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`+
     (tab==='archive'?`<p class="studio-note">Existing system activity archive. Restoring uses the original Life restoration flow.</p>${deleted.map(([k,v])=>`<div class="studio-line">${esc(v.title||LIFE_ACTIVITY_BASE[k]?.title||k)}</div>`).join('')||'<p>No archived system activities.</p>'}${deleted.length?'<button type="button" data-studio-action="restore">Restore activity</button>':''}`:
-    tab==='templates'?`<p class="studio-note">Save the selected day as a reusable layout. Applying a template changes only matching, editable activities on the selected date; it never creates checks or activities.</p><div class="studio-line"><input data-studio-name maxlength="50" placeholder="Template name"><button type="button" data-studio-action="save-template">Save current day</button></div>${Object.keys(tpl()).map(k=>`<div class="studio-line"><span>${esc(tpl()[k].name)}</span><button type="button" data-studio-template="${esc(k)}">Apply</button><button type="button" data-studio-delete="${esc(k)}" aria-label="Delete template">${hunterInternalIcon('trash-2')||'Delete'}</button></div>`).join('')||'<p>No templates yet.</p>'}`:
+    tab==='templates'?`<p class="studio-note">Save the selected day as a reusable layout. Applying a template changes only matching, editable activities on the selected date; recurring icons stay unchanged. It never creates checks or activities.</p><div class="studio-line"><input data-studio-name maxlength="50" placeholder="Template name"><button type="button" data-studio-action="save-template">Save current day</button></div>${Object.keys(tpl()).map(k=>`<div class="studio-line"><span>${esc(tpl()[k].name)}</span><button type="button" data-studio-template="${esc(k)}">Apply</button><button type="button" data-studio-delete="${esc(k)}" aria-label="Delete template">${hunterInternalIcon('trash-2')||'Delete'}</button></div>`).join('')||'<p>No templates yet.</p>'}`:
     `${overview}<div class="studio-summary"><strong>${total} min planned</strong><small>${planned}/${list.length} activities with estimates · not logged time</small>${Object.entries(totals).map(([k,n])=>`<div class="studio-balance"><span>${k} · ${n} min</span><div><i style="width:${Math.round(n/Math.max(total,1)*100)}%"></i></div></div>`).join('')}</div>${p.rest?'<p class="studio-note">REST protected. Planning edits are disabled for this day.</p>':''}${list.map((a,i)=>{const m=meta(a), can=editable(a), habits=habitosDeActividad(a.key,iso), icons=can?studioIconPicker(a,m):null;return `<div class="studio-activity" data-studio-row="${esc(a.key)}" ${can?'draggable="true"':''}><div class="studio-line"><span class="studio-title">${studioSafeTitle(a,m)}</span><span class="studio-time">${esc(a.t)}</span></div><small>${esc(habits.join(' · ')||'Free / no linked habit')}${can?'':' · Protected'}</small>${can?`<div class="studio-controls"><label>Time<input type="time" data-studio-time value="${studioTime(a.t)}"></label><label>Minutes<input type="number" min="0" max="1440" data-studio-min value="${Number(m.minutes)||''}" placeholder="—"></label>${icons.trigger}<button type="button" data-studio-move="-1" ${i===0||!editable(list[i-1])||!studioTime(a.t)||!studioTime(list[i-1].t)||a.t===list[i-1].t?'disabled':''} aria-label="Move earlier">↑</button><button type="button" data-studio-move="1" ${i===list.length-1||!editable(list[i+1])||!studioTime(a.t)||!studioTime(list[i+1].t)||a.t===list[i+1].t?'disabled':''} aria-label="Move later">↓</button></div>${icons.gallery}`:''}</div>`;}).join('')}<button type="button" data-studio-action="refresh">Refresh order and balance</button><button type="button" data-studio-action="add" ${p.rest?'disabled':''}>${hunterInternalIcon('plus')} Add activity</button>`);
   }
-  const result=await modal({icon:hunterInternalIcon('calendar-days'),title:'Life Activity Studio',text:'Plan the next seven days. Only planning metadata and date-specific times are saved. Add activity and Restore save pending planner changes before opening their original dialogs.',okText:'Save planner',cancelText:'Cancel',onMount(back){
+  const result=await modal({icon:hunterInternalIcon('calendar-days'),title:'Life Activity Studio',text:'Plan the next seven days. Recurring activity icons stay saved until changed; times and minutes apply to the selected date. Add activity and Restore save pending planner changes before opening their original dialogs.',okText:'Save planner',cancelText:'Cancel',onMount(back){
     const card=back.querySelector('.modal-card');card.classList.add('studio-modal');
     const picker=document.createElement('select');picker.setAttribute('aria-label','Planning date');picker.innerHTML=dates.map(d=>`<option value="${d}" ${d===iso?'selected':''}>${esc(recoveryDayLabel(d))}</option>`).join('');
     root=document.createElement('div');root.className='studio-root';card.insertBefore(picker,card.querySelector('.modal-btns'));card.insertBefore(root,card.querySelector('.modal-btns'));
@@ -8211,7 +8246,7 @@ async function openActivityStudio(){
         const row=button.closest('[data-studio-row]'),a=rows().find(x=>x.key===row.dataset.studioRow);
         if(!a||!editable(a))return;
         const key=d.studioIconChoice;if(key!==''&&!STUDIO_ICONS.includes(key))return;
-        const m={...meta(a),icon:key};apply(a,m,'');
+        studioSetIcon(draft,iso,a.key,key);dirty=true;const m=meta(a);
         row.querySelector('.studio-title').innerHTML=studioSafeTitle(a,m);
         const icons=studioIconPicker(a,m),temp=document.createElement('div');temp.innerHTML=icons.trigger;
         const trigger=row.querySelector('[data-studio-icon-toggle]');trigger.replaceWith(temp.querySelector('button'));
