@@ -1973,14 +1973,14 @@ function activeWorkoutPlan() { return getGymPrefs().routineMode === 'ppl5' ? PPL
 let GYM_PLAN_SEL = null;   // null = today's plan
 
 function gymSetsFor(exId, dateStr) {
-  return (S.gym_sets || []).filter(s => s.exercise === exId && s.date === dateStr).sort((a, b) => a.id - b.id);
+  return (S.gym_sets || []).filter(s => s.exercise === exId && s.date === dateStr && s.set_type !== 'warmup').sort((a, b) => a.id - b.id);
 }
 function gymLastSession(exId) {
   const today = hoyLocal();
-  const dates = [...new Set((S.gym_sets || []).filter(s => s.exercise === exId && s.date < today).map(s => s.date))].sort();
+  const dates = [...new Set((S.gym_sets || []).filter(s => s.exercise === exId && s.date < today && s.set_type !== 'warmup'&&!g226suspectSet(s)).map(s => s.date))].sort();
   if (!dates.length) return null;
   const last = dates[dates.length - 1];
-  return { date: last, sets: gymSetsFor(exId, last) };
+  return { date: last, sets: gymSetsFor(exId, last).filter(s=>!g226suspectSet(s)) };
 }
 function exerciseMode(exId) { return (EXERCISE_DB[exId] && EXERCISE_DB[exId].mode) || 'weight_reps'; }
 function parseTarget(range) {
@@ -2070,7 +2070,7 @@ function gymTrend(exId) {
 }
 
 function gymDateDiffDays(a,b=hoyLocal()) { return Math.max(0,Math.floor((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000)); }
-function gymAllTrainingDates() { return [...new Set((S.gym_sets||[]).map(x=>x.date).filter(Boolean))].sort(); }
+function gymAllTrainingDates() { return [...new Set((S.gym_sets||[]).filter(x=>x.set_type!=='warmup').map(x=>x.date).filter(Boolean))].sort(); }
 function gymBlockState() {
   const p=getGymPrefs(), dates=gymAllTrainingDates();
   const start=p.blockStart || hoyLocal(); // V130 starts a fresh block without reinterpreting old history
@@ -2200,13 +2200,14 @@ document.addEventListener('click', e=>{
 });
 function gymInputRow(id, idx, valueW, valueR, extra=false) {
   const ex=EXERCISE_DB[id]||{}, mode=exerciseMode(id), label=extra?'Extra':`Set ${idx+1}`;
+  const kind='<select class="set-kind" aria-label="Set type"><option value="work">Work</option><option value="warmup">Warm-up</option></select>';
   if (mode==='duration' || mode==='duration_weight') {
-    return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span>${mode==='duration_weight'?`<input class="set-w" type="number" step="0.5" min="0" placeholder="kg" value="${valueW||''}">`:''}<input class="set-r" type="number" min="1" placeholder="seconds" value="${valueR||''}"><button class="set-timer" data-start-ex-timer="${id}" title="Start timer">⏱</button><button class="set-log" data-log="${id}">✓</button></div>`;
+    return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span>${mode==='duration_weight'?`<input class="set-w" type="number" step="0.5" min="0" placeholder="kg" value="${valueW||''}">`:''}<input class="set-r" type="number" min="1" placeholder="seconds" value="${valueR||''}"><button class="set-timer" data-start-ex-timer="${id}" title="Start timer">${hunterInternalIcon('clock')}</button>${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
   }
-  const rir='<input class="set-rir" type="number" min="0" max="5" step="1" placeholder="RIR" aria-label="Reps in reserve (optional, 0–5)" title="Reps in reserve (optional, 0–5)">';
-  if (mode==='reps') return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}">${rir}<button class="set-log" data-log="${id}">✓</button></div>`;
-  if (mode==='bodyweight') return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}"><input class="set-w body-load" type="number" step="0.5" placeholder="+kg / -assist" value="${valueW||''}" title="Positive = added weight, negative = assistance">${rir}<button class="set-log" data-log="${id}">✓</button></div>`;
-  return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-w" type="number" step="0.5" min="0" placeholder="kg" value="${valueW||''}"><span class="set-x">×</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}">${rir}<button class="set-log" data-log="${id}">✓</button></div>`;
+  const rir='<select class="set-rir" aria-label="Reps in reserve"><option value="">RIR</option>'+[0,1,2,3,4,5].map(n=>`<option value="${n}">${n}</option>`).join('')+'</select>';
+  if (mode==='reps') return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}">${rir}${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
+  if (mode==='bodyweight') return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}"><input class="set-w body-load" type="number" step="0.5" placeholder="+kg / -assist" value="${valueW||''}" title="Positive = added weight, negative = assistance">${rir}${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
+  return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-w" type="number" step="0.5" min="0" placeholder="kg" value="${valueW||''}"><span class="set-x">×</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}">${rir}${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
 }
 function targetLabel(id, reps) { const m=exerciseMode(id); return (m==='duration'||m==='duration_weight')?`${reps}`:`${reps} reps`; }
 function renderWorkout() {
@@ -2225,9 +2226,9 @@ function renderWorkout() {
   box.innerHTML=toolbar+banner+plan.list.map(([origId,baseSets,reps,rest])=>{
     const origEx=EXERCISE_DB[origId]; if(!origEx)return''; const id=effectiveExId(wd,origId), ex=EXERCISE_DB[id]||origEx, normalSets=effectiveSetCount(wd,origId,baseSets), sets=block.deloadActive?Math.max(1,Math.ceil(normalSets*.6)):normalSets, today=gymSetsFor(id,hoyLocal()), last=gymLastSession(id), sug=gymSuggest(id,reps), prog=gymProgression(id), trend=gymTrend(id), done=today.length>=sets; if(!done)allDone=false;
     const swapped=id!==origId, sessionsCount=new Set((S.gym_sets||[]).filter(s=>s.exercise===id).map(s=>s.date)).size, suggestVariation=!swapped&&sessionsCount>=8&&altsFor(id).length>0&&(!trend||trend.cls!=='ok');
-    let rows=''; const shown=Math.max(sets,today.length);
+    let rows=(S.gym_sets||[]).filter(s=>s.exercise===id&&s.date===hoyLocal()&&s.set_type==='warmup').map(s=>`<div class="set-row set-done"><span class="set-n">Warm-up</span><span class="set-val">${formatGymSet(id,s)}</span><button class="set-undo" data-undo="${s.id}" aria-label="Undo warm-up">${hunterInternalIcon('x')}</button></div>`).join(''); const shown=Math.max(sets,today.length);
     for(let i=0;i<shown;i++){
-      if(i<today.length){const set=today[i];rows+=`<div class="set-row set-done"><span class="set-n">Set ${i+1}</span><span class="set-val">${formatGymSet(id,set)}${set.rir!=null?` · RIR ${set.rir}`:''}</span><button class="set-undo" data-undo="${set.id}">✕</button></div>`;}
+      if(i<today.length){const set=today[i];rows+=`<div class="set-row set-done"><span class="set-n">Set ${i+1}</span><span class="set-val">${formatGymSet(id,set)}${set.rir!=null?` · RIR ${set.rir}`:''}${g226suspectSet(set)?' · Review reps':''}</span><button class="set-undo" data-undo="${set.id}">✕</button></div>`;}
       else if(i===today.length){const prev=today[today.length-1];rows+=gymInputRow(id,i,prev?.weight??sug.weight,prev?.reps??sug.reps);}
       else rows+=`<div class="set-row set-upcoming"><span class="set-n">Set ${i+1}</span><span class="set-val mut">target ${targetLabel(id,reps)}</span></div>`;
     }
@@ -2332,8 +2333,8 @@ document.getElementById('workoutBox')?.addEventListener('click', async (e) => {
     const card=log.closest('.ex-card'), row=log.closest('.set-row'), mode=exerciseMode(log.dataset.log), wInput=row.querySelector('.set-w'), rInput=row.querySelector('.set-r');
     const w=parseFloat(String(wInput?.value||'0').replace(',','.'))||0, r=parseInt(rInput?.value,10)||0;
     if(r<=0){toast(mode==='duration'||mode==='duration_weight'?'Type the seconds first ⏱':'Type the reps first 💪');return;}
-    const rawRir=row.querySelector('.set-rir')?.value??'', rir=rawRir===''?null:Number(rawRir);if(rir!==null&&(!Number.isInteger(rir)||rir<0||rir>5)){toast('RIR: 0–5 or blank');return;}if(log.disabled)return;log.disabled=true;
-    try{await gym225EnsureCycle();const res=await api('/api/gym/set',{quiet:true,body:{date:hoyLocal(),exercise:log.dataset.log,weight:w,reps:r,rir}});S.gym_sets=S.gym_sets||[];S.gym_sets.push({id:res.id,date:hoyLocal(),exercise:log.dataset.log,weight:w,reps:r,rir});const rest=+card.dataset.rest||60, planned=+card.dataset.plannedSets||1, completed=gymSetsFor(log.dataset.log,hoyLocal()).length;if(gymTimerPrefs().autoRest&&completed<planned){startGymTimer(rest,'rest',log.dataset.log);toast(`Set ${completed} saved · Rest ${rest}s`);}else{stopGymTimer();toast(completed>=planned?'Exercise complete':'Set saved');}renderWorkout();renderGym();}
+    const set_type=row.querySelector('.set-kind')?.value||'work'; if(!mode.startsWith('duration')&&r>40&&!confirm('Unusually high repetitions. Save for review?'))return; const rawRir=row.querySelector('.set-rir')?.value??'', rir=rawRir===''?null:Number(rawRir);if(rir!==null&&(!Number.isInteger(rir)||rir<0||rir>5)){toast('RIR: 0–5 or blank');return;}if(log.disabled)return;log.disabled=true;
+    try{await gym225EnsureCycle();await g226recordPlan();const res=await api('/api/gym/set',{quiet:true,body:{date:hoyLocal(),exercise:log.dataset.log,weight:w,reps:r,rir,set_type}});S.gym_sets=S.gym_sets||[];S.gym_sets.push({id:res.id,date:hoyLocal(),exercise:log.dataset.log,weight:w,reps:r,rir,set_type});const rest=+card.dataset.rest||60, planned=+card.dataset.plannedSets||1, completed=gymSetsFor(log.dataset.log,hoyLocal()).length;if(set_type==='warmup'){toast('Warm-up saved');}else if(gymTimerPrefs().autoRest&&completed<planned){startGymTimer(rest,'rest',log.dataset.log);toast(`Set ${completed} saved · Rest ${rest}s`);}else{stopGymTimer();toast(completed>=planned?'Exercise complete':'Set saved');}renderWorkout();renderGym();}
     catch{toast("Couldn't save that set right now.");}finally{log.disabled=false;}
     return;
   }
@@ -2378,7 +2379,7 @@ function gymTrainerCheckinForWeek(iso=hoyLocal(), g=getGym()) {
   const wk=gymTrainerWeekKey(iso);
   return gymTrainerCheckins(g).find(x=>gymTrainerWeekKey(x.date)===wk) || null;
 }
-function gymTrainerWeeklyWeights(g=getGym()) { return g225weeks(gym225MeasureSeries('weight',g)).map(w=>({week:w.week,count:w.count,average:+w.value.toFixed(2)})); }
+function gymTrainerWeeklyWeights(g=getGym()) { return g225weeks(g226cleanMeasures('weight',g)).map(w=>({week:w.week,count:w.count,average:+w.value.toFixed(2)})); }
 function gymMeasurementQuality(entry) {
   const q=entry?.conditions||{};
   const yes=['morning','bathroom','fasted','sameMethod'].filter(k=>q[k]===true).length;
@@ -2394,7 +2395,8 @@ function gymMeasurementWarnings(entry, previous) {
     const a=Number(previous[m.key]),b=Number(entry[m.key]);
     if(!Number.isFinite(a)||!Number.isFinite(b)||a<=0||b<=0||!limits[m.key])return;
     const d=+(b-a).toFixed(1);
-    if(Math.abs(d)>=limits[m.key])out.push(`${m.label}: ${d>0?'+':''}${d} ${m.unit}`);
+    const days=Math.max(0,gymDateDiffDays(previous.date||entry.date,entry.date));
+    if(Math.abs(d)>=limits[m.key]*Math.max(1,Math.sqrt(days/7)))out.push(`${m.label}: ${d>0?'+':''}${d} ${m.unit}`);
   });
   return out;
 }
@@ -2447,7 +2449,7 @@ function gymTrainerSnapshot() {
   const deltas = {};
   MEASURES.forEach(m=>{
     const a=baseline?.[m.key], b=latest?.[m.key];
-    if(a!=null && b!=null) deltas[m.key]=+(b-a).toFixed(1);
+    const rows=gym225MeasureSeries(m.key,g);if(a!=null && b!=null&&!g225measureSignals(rows,m.key).flags.includes(rows.at(-1)?.date)) deltas[m.key]=+(b-a).toFixed(1);
   });
   const byExercise = {};
   (S.gym_sets || []).forEach(s=>{ (byExercise[s.exercise] ||= {})[s.date] ||= []; byExercise[s.exercise][s.date].push(s); });
@@ -2600,13 +2602,14 @@ function renderGym() {
   const curW = gym225MeasureSeries('weight').at(-1)?.value ?? null;
   const eg = effectiveGoal(g);
   const goalW = eg ? eg.kg : null;
-  const toGo = (curW != null && goalW != null) ? +(curW - goalW).toFixed(1) : null;
+  const weightRows=gym225MeasureSeries('weight',g),weightReview=g225measureSignals(weightRows,'weight').flags.includes(weightRows.at(-1)?.date);
+  const toGo = (!weightReview && curW != null && goalW != null) ? +(curW - goalW).toFixed(1) : null;
   const exHabit = (S.habits || []).find(h => h.name === 'Exercise');
   const exStreak = exHabit ? rachaHabito(exHabit.id, new Set(S.marks || []), [6]) : 0;
-  const totalTrainingDays = new Set((S.gym_sets || []).map(x => x.date).filter(Boolean)).size;
+  const totalTrainingDays = gymAllTrainingDates().length;
   const card = (label, val, sub) => `<div class="card gym-card"><label>${label}</label><strong>${val}</strong>${sub ? `<small>${sub}</small>` : ''}</div>`;
   panel.innerHTML =
-    card('Current weight', curW != null ? curW + ' kg' : '—', curW == null ? 'log it when you have it' : '') +
+    card('Current weight', curW != null ? curW + ' kg' : '—', weightReview?'Review measurement':curW == null ? 'log it when you have it' : '') +
     card('Goal weight', goalW != null ? goalW + ' kg' : '—', eg ? (eg.auto ? hunterInternalIcon('sparkles')+' auto · tap Edit to override' : 'set by you') : 'add your height for auto') +
     card('To go', toGo != null ? (toGo > 0 ? toGo + ' kg' : '🎉 reached!') : '—', '') +
     card('Weeks in', semanas, startDate ? 'since ' + startDate : 'set a start date') +
@@ -2644,7 +2647,8 @@ function renderGym() {
       const fixed=first?.[m.key], fv = fixed!=null ? fixed : gym225MeasureSeries(m.key)[0]?.value??null; const compareLabel=fixed!=null?'start':'first recorded';
       if (lv == null) return '';
       let delta = '';
-      if (fv != null && lv !== fv) {
+      const readings=gym225MeasureSeries(m.key,g);const review=g225measureSignals(readings,m.key).flags.includes(readings.at(-1)?.date);
+      if(review){delta='<small class="mut">Pending confirmation</small>';}else if (fv != null && lv !== fv) {
         const d = +(lv - fv).toFixed(1);
         const arrow = d < 0 ? '▼' : (d > 0 ? '▲' : '–');
         const fatGoal=/(fat|grasa|abs|ripped|defin|cut|lose|perder)/i.test(g.goal||''); const cls = (d === 0 || m.good === 'flat' || !fatGoal) ? 'mut' : (d < 0 ? 'ok' : 'mut');
@@ -6634,6 +6638,7 @@ V225 Corpecol Viajes Payroll Hotfix: alta única en detalle_items mediante confi
 V225 Finance Visual Hotfix: Full debt breakdown usa iconos SVG locales banknote, x, credit-card y refresh-cw en pagos, abonos, eliminaciones y rediferidos. No modifica cálculos, saldos, datos ni medios de pago.
 V225 Layout Hotfix: Cycle conserva su icono SVG y texto en una sola línea con botón de ancho automático; en móvil la descripción de Training System ocupa su propia fila. Solo presentación, sin cambios de lógica ni datos.
 V225 Visual Hotfix: toda nueva interfaz debe usar iconos SVG locales monocromáticos de estilo Lucide mediante hunterInternalIcon, como Life Pillars; blanco y dorado según contexto. Prohibido introducir emojis Unicode decorativos nuevos, incluso en modales, botones y avisos. Preservar símbolos históricos autorizados, datos y lógica.
+V226 Gym Data Quality: catálogo agrupado y ampliado con estimaciones, unidades/porciones normalizadas a 100g, búsqueda USDA FoodData Central por servidor (USDA_FDC_API_KEY) y selección manual; preserva snapshots nutricionales, aplica corrección de lectura solo a firmas erróneas exactas de Pollo sudado/Huevo revuelto/Carne de cerdo frita, revisiones manuales explícitas por firma, días parciales no se interpretan como ingesta completa. set_type NULL/work/warmup (ALTER idempotente); sin cambiar series antiguas. RIR comparable por serie, misma cantidad de series, comparación a igual carga o e1RM en rango 1–12, excluir récords >40 reps hasta confirmar; sin asumir técnica/equipo. Plan diario congelado al primer registro o Save today's plan, cumplimiento por ejercicio y músculo solo con planes guardados. Medidas inusuales según intervalo se confirman por par exacto antes de clasificar; gráficos conservan puntos originales, medias excluyen pendientes. Recovery separa caminata, fuerza y otra actividad; legacy permanece sin inferir tipo. Reportes previos congelados, comparación nutricional V226 no usa promedios legacy. No inventar planes históricos ni RIR; modales sin cierre exterior y SVG locales. V225 finanzas/Studio conservados; despliegue PostgreSQL y API real requieren validación.
 V225 Gym Intelligence: conserva gym_data/gym_prefs, series e historial; RIR opcional 0–5 (NULL legacy), migración aditiva e idempotente v225_gym_rir. El nuevo static/gym_v225.js se carga antes de app.js; los gráficos combinan entradas y peso diario por fecha sin duplicar; baseline fijo protegido. Rotación optativa de sesiones completadas en gym_prefs.cycle225, se ancla al primer registro o selección manual y no reconstruye slots antiguos; REST de fin de semana intacto. Nutrición, recuperación, objetivos semanales y reportes manuales persistentes por clave/fecha en study_profile gym225_; alimentos guardan valores históricos, no se inventan porciones, RIR, diagnósticos ni calorías. Efectivas = proxy RIR 0–3 conocido, grupos primarios directos; coach local por reglas, copia manual a ChatGPT y recomendaciones pegadas explícitamente; recordatorios internos, no push. Modales y estilos Hunter existentes. Pruebas V225 SQLite y Node; integración PostgreSQL/Render y Chart.js real pendientes de validar. No altera Life, Habits, Haki, Work ni finanzas.
 V225 Life Activity Studio Icon Picker: el selector Icon muestra una galería compacta de SVG locales monocromáticos, con nombres solo accesibles por tooltip/lector de pantalla, selección dorada y opción Auto. Amplía el catálogo con estudio, portátil, idiomas, conversación, programación y datos; conserva todas las claves antiguas, borrador, guardado por fecha, plantillas, REST y Recovery. No cambia esquema ni otros módulos.
 V225 Life Activity Studio Alignment: Time, Minutes, Icon y botones de orden comparten altura y alineación; en móvil se organizan en dos filas simétricas. Se neutraliza el margen inferior heredado de los inputs solo en Studio; galería SVG, datos y eventos intactos.
