@@ -348,6 +348,7 @@ async function saveLifeActivityOverrides(o){
   await api('/api/profile',{body:{key:'life_activity_overrides_v1',value:JSON.stringify(o||{})}});
 }
 function lifeDefaultHabits(key, day=''){
+  if(key==='cleanbedroom')return [];
   // Historical days keep the mapping that existed before V170 so a new routine
   // never creates retroactive Habit debt or rewrites old Exercise/Spirituality history.
   if(day && day < V170_ACTIVITY_EFFECTIVE_DAY){
@@ -6641,6 +6642,7 @@ V225 Visual Hotfix: toda nueva interfaz debe usar iconos SVG locales monocromát
 V226 Gym Data Quality: catálogo agrupado y ampliado con estimaciones, unidades/porciones normalizadas a 100g, búsqueda USDA FoodData Central por servidor (USDA_FDC_API_KEY) y selección manual; preserva snapshots nutricionales, aplica corrección de lectura solo a firmas erróneas exactas de Pollo sudado/Huevo revuelto/Carne de cerdo frita, revisiones manuales explícitas por firma, días parciales no se interpretan como ingesta completa. set_type NULL/work/warmup (ALTER idempotente); sin cambiar series antiguas. RIR comparable por serie, misma cantidad de series, comparación a igual carga o e1RM en rango 1–12, excluir récords >40 reps hasta confirmar; sin asumir técnica/equipo. Plan diario congelado al primer registro o Save today's plan, cumplimiento por ejercicio y músculo solo con planes guardados. Medidas inusuales según intervalo se confirman por par exacto antes de clasificar; gráficos conservan puntos originales, medias excluyen pendientes. Recovery separa caminata, fuerza y otra actividad; legacy permanece sin inferir tipo. Reportes previos congelados, comparación nutricional V226 no usa promedios legacy. No inventar planes históricos ni RIR; modales sin cierre exterior y SVG locales. V225 finanzas/Studio conservados; despliegue PostgreSQL y API real requieren validación.
 V225 Gym Intelligence: conserva gym_data/gym_prefs, series e historial; RIR opcional 0–5 (NULL legacy), migración aditiva e idempotente v225_gym_rir. El nuevo static/gym_v225.js se carga antes de app.js; los gráficos combinan entradas y peso diario por fecha sin duplicar; baseline fijo protegido. Rotación optativa de sesiones completadas en gym_prefs.cycle225, se ancla al primer registro o selección manual y no reconstruye slots antiguos; REST de fin de semana intacto. Nutrición, recuperación, objetivos semanales y reportes manuales persistentes por clave/fecha en study_profile gym225_; alimentos guardan valores históricos, no se inventan porciones, RIR, diagnósticos ni calorías. Efectivas = proxy RIR 0–3 conocido, grupos primarios directos; coach local por reglas, copia manual a ChatGPT y recomendaciones pegadas explícitamente; recordatorios internos, no push. Modales y estilos Hunter existentes. Pruebas V225 SQLite y Node; integración PostgreSQL/Render y Chart.js real pendientes de validar. No altera Life, Habits, Haki, Work ni finanzas.
 V225 Life Activity Studio Icon Picker: el selector Icon muestra una galería compacta de SVG locales monocromáticos, con nombres solo accesibles por tooltip/lector de pantalla, selección dorada y opción Auto. Amplía el catálogo con estudio, portátil, idiomas, conversación, programación y datos; conserva todas las claves antiguas, borrador, guardado por fecha, plantillas, REST y Recovery. No cambia esquema ni otros módulos.
+V226 Periodic Life Chores: haircut y laundry conservan su calendario original y se muestran cada día pendiente hasta check real en routine_done; los vencimientos se agrupan sin duplicados. Clean bedroom sábado y domingo si pendiente; el lunes caduca sin generar Recovery ni hábitos, vuelve el próximo sábado. Frecuencia editable explícitamente por actividad con fecha de inicio y reglas versionadas en study_profile life_periodic_chores_v226; no cambia automáticamente al posponer ni crea checks. Reutiliza una actividad recurrente Clean Room/Bedroom sin hábito si existe. Historial anterior al 15/12/2026 protegido.
 V226 Life Activity Studio Persistent Icons: las actividades recurrentes usan studio.icons por clave estable en time_overrides; las actividades extra de fecha única mantienen su icono por fecha. Auto explícito prevalece sobre iconos antiguos; si no hay preferencia permanente se recupera el icono válido de la fecha planificada más reciente sin reescribir historial. Las plantillas y los cambios de hora/minutos no sobrescriben iconos permanentes. Guardar/Cancelar y protección de REST/Work/Recovery conservan su flujo; sin migración de esquema.
 V225 Life Activity Studio Alignment: Time, Minutes, Icon y botones de orden comparten altura y alineación; en móvil se organizan en dos filas simétricas. Se neutraliza el margen inferior heredado de los inputs solo en Studio; galería SVG, datos y eventos intactos.
 V224 Life Activity Studio: planificador de siete días, duración estimada, iconos locales y plantillas de actividades existentes; ajustes por fecha en time_overrides (studio.dates/templates), sin alterar IDs, checks, hábitos ni Recovery/REST. Work, REST y Recovery protegidos. Restauración conserva flujo permanente original con advertencia.
@@ -8277,6 +8279,80 @@ async function restoreStudioArchivedActivity(){
   delete ov[r[0]];await saveLifeActivityOverrides(ov);toast('System activity restored');await load();
 }
 
+// V226 · Periodic chores: derive pending occurrences from existing routine_done.
+// No synthetic checks, no background writes, and no change to Habit/Recovery history.
+const LIFE_CHORES_START='2026-12-15';
+const LIFE_CHORE_DEFAULTS={
+  haircut:{title:'💈 Get a haircut',t:'14:00',mode:'semimonth',anchor:'2026-07-01',days:15},
+  laundry:{title:'🧺 Do the laundry',t:'09:00',mode:'interval',anchor:'2026-06-23',days:9},
+  cleanbedroom:{title:'Clean bedroom',t:'09:00',mode:'weekend',anchor:'2026-12-19',days:7}
+};
+function lifeChoreDay(iso){return Date.parse(iso+'T00:00:00Z')/86400000;}
+function lifeChoreISO(n){return new Date(n*86400000).toISOString().slice(0,10);}
+function lifeChoreSettings(){
+  try {const v=JSON.parse(S.profile?.life_periodic_chores_v226||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}
+}
+function lifeBedroomExtra(iso){
+  if(iso<LIFE_CHORES_START)return null;
+  return (S.routine_extra||[]).find(x=>!x.day&&!x.habit&&!x.scheduled&&/^(clean (?:my |the )?(?:bedroom|room))$/i.test(String(x.title||'').trim())&&(!x.effective_from||String(x.effective_from).slice(0,10)<=iso))||null;
+}
+function lifeChoreRule(key,iso,settings=lifeChoreSettings()){
+  const base=LIFE_CHORE_DEFAULTS[key];
+  const history=Array.isArray(settings[key])?settings[key]:[];
+  const r=history.filter(x=>x&&x.from<=iso&&['interval','semimonth','weekend'].includes(x.mode)&&/^\d{4}-\d{2}-\d{2}$/.test(x.anchor)&&Number.isInteger(x.days)&&x.days>=1&&x.days<=365).sort((a,b)=>a.from.localeCompare(b.from)).at(-1);
+  return r?{...base,...r}:base;
+}
+function lifeChoreDue(rule,iso){
+  const d=lifeChoreDay(iso), anchor=lifeChoreDay(rule.anchor);
+  if(!Number.isFinite(d)||!Number.isFinite(anchor)||d<anchor)return null;
+  if(rule.mode==='semimonth'){
+    const [y,m,day]=iso.split('-').map(Number), last=new Date(Date.UTC(y,m,0)).getUTCDate();
+    const end=Math.min(30,last); // preserve original 15th/30th rule, including February
+    let due;
+    if(day>=end)due=lifeChoreISO(Date.UTC(y,m-1,end)/86400000);
+    else if(day>=15)due=lifeChoreISO(Date.UTC(y,m-1,15)/86400000);
+    else {const prev=new Date(Date.UTC(y,m-1,0));due=lifeChoreISO(Date.UTC(prev.getUTCFullYear(),prev.getUTCMonth(),Math.min(30,prev.getUTCDate()))/86400000);}
+    return due>=rule.anchor?due:null;
+  }
+  const days=rule.mode==='weekend'?7:rule.days;
+  return lifeChoreISO(anchor+Math.floor((d-anchor)/days)*days);
+}
+function lifeChoreVisible(rule,iso,checks,legacy=false){
+  const due=lifeChoreDue(rule,iso);
+  if(legacy)return due===iso;
+  if(checks.includes(iso))return true;
+  if(!due)return false;
+  if(rule.mode==='weekend'&&lifeChoreDay(iso)-lifeChoreDay(due)>1)return false;
+  return !checks.some(d=>d>=due&&d<iso);
+}
+function lifePeriodicChores(iso,bedroomExtra=lifeBedroomExtra(iso)){
+  const settings=lifeChoreSettings(), rows=[];
+  for(const key of Object.keys(LIFE_CHORE_DEFAULTS)){
+    if(key==='cleanbedroom'&&iso<LIFE_CHORES_START)continue;
+    const rule=lifeChoreRule(key,iso,settings), actual=key==='cleanbedroom'&&bedroomExtra?`extra_${bedroomExtra.id}`:key;
+    const checks=(S.rdone||[]).filter(x=>x.endsWith('|'+actual)).map(x=>x.split('|')[0]);
+    if(!lifeChoreVisible(rule,iso,checks,iso<LIFE_CHORES_START))continue;
+    const label=rule.mode==='semimonth'?'15th & end of month':rule.mode==='weekend'?'Saturday · Sunday if pending':`every ${rule.days} day${rule.days===1?'':'s'}`;
+    rows.push({key:actual,periodicKey:key,t:key==='cleanbedroom'&&bedroomExtra?bedroomExtra.time||rule.t:rule.t,title:key==='cleanbedroom'&&bedroomExtra?bedroomExtra.title:rule.title,d:`Reminder — ${label}.`,...(key==='cleanbedroom'&&bedroomExtra?{extraId:bedroomExtra.id}:{})});
+  }
+  return rows;
+}
+async function editLifeChoreFrequency(key){
+  if(!LIFE_CHORE_DEFAULTS[key])return;
+  const today=hoyLocal(), settings=lifeChoreSettings(), rule=lifeChoreRule(key,today,settings);
+  const options=[{v:'interval',t:'Every N days'},{v:'semimonth',t:'15th & end of month'},{v:'weekend',t:'Saturday · retry Sunday only'}];
+  const r=await modal({icon:hunterInternalIcon('calendar-days'),title:'Reminder frequency',text:'Choose the schedule yourself. Missed reminders stay pending without changing the frequency. A new schedule starts on the date you choose.',fields:[{type:'select',label:'Repeat',value:rule.mode,options},{type:'number',label:'Days (only for Every N days)',value:rule.days,min:1,max:365},{type:'date',label:'First due date',value:today,min:today}],okText:'Save frequency'});
+  if(!r)return;
+  const [mode,raw,anchor]=r, days=Number(raw);
+  if(!options.some(x=>x.v===mode)||!/^\d{4}-\d{2}-\d{2}$/.test(anchor)||!Number.isFinite(lifeChoreDay(anchor))||lifeChoreISO(lifeChoreDay(anchor))!==anchor||anchor<today||(mode==='interval'&&(!Number.isInteger(days)||days<1||days>365))||(mode==='weekend'&&weekdayFromISO(anchor)!==5)||(mode==='semimonth'&&lifeChoreDue({mode,anchor,days:15},anchor)!==anchor)) {toast('Choose a valid date and interval (Saturday for weekend; 15th or 30th/February end for twice monthly).','err');return;}
+  // Effective immediately, with an explicit first due date. Older settings remain readable.
+  const history=Array.isArray(settings[key])?settings[key]:[];
+  settings[key]=[...history.filter(x=>x.from<today),{from:today,anchor,mode,days:mode==='interval'?days:mode==='weekend'?7:15}];
+  await api('/api/profile',{body:{key:'life_periodic_chores_v226',value:JSON.stringify(settings)}});
+  toast('Reminder frequency saved');await load();
+}
+HUNTER_ACTIVITY_ICONS['Clean bedroom']='bed-double';
+
 function lifeRoutinePlan(iso,wd,overrides=null){
   const weeklyShiftKey = (S.shifts || {})[wd] || 'libre';
   const shiftKey = isLifeRestDate(iso) ? 'descanso' : weeklyShiftKey;
@@ -8297,18 +8373,15 @@ function lifeRoutinePlan(iso,wd,overrides=null){
   for (const x of extras) {
     lista.push({ t: x.time || '—', title: x.title, d: x.descr || '', key: 'extra_' + x.id, extraId: x.id });
   }
-  // RECORDATORIOS POR FECHA (definidos en código, recurren todos los meses)
   const [yy, mm, dd] = iso.split('-').map(Number);
-  const lastDay = new Date(yy, mm, 0).getDate();   // último día del mes
-  // 💈 Haircut: día 15 y fin de mes (30, o el último si el mes es más corto). Desde julio 2026.
-  if (iso >= '2026-07-01' && (dd === 15 || dd === 30 || (lastDay < 30 && dd === lastDay))
-      && !hiddenDay.has(`${iso}|haircut`)) {
-    lista.push({ t: '14:00', title: '💈 Get a haircut', d: 'Reminder — every 2 weeks (15th & end of month).', key: 'haircut' });
+  // Periodic chores are independent of daily habits and Recovery.
+  const bedroomExtra=lifeBedroomExtra(iso);
+  if(bedroomExtra && iso>=LIFE_CHORES_START){
+    lista=lista.filter(a=>a.key!==`extra_${bedroomExtra.id}`);
   }
-  // 🧺 Laundry: cada 9 días desde el 23 de junio 2026 (hoy)
-  const diffDays = Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(2026, 5, 23)) / 86400000);
-  if (diffDays >= 0 && diffDays % 9 === 0 && !hiddenDay.has(`${iso}|laundry`)) {
-    lista.push({ t: '09:00', title: '🧺 Do the laundry', d: 'Reminder — every 9 days.', key: 'laundry' });
+  for(const chore of lifePeriodicChores(iso,bedroomExtra)){
+    if(hiddenWeek.has(`${wd}|${chore.key}`)||hiddenDay.has(`${iso}|${chore.key}`))continue;
+    if(!lista.some(a=>a.key===chore.key))lista.push(chore);
   }
   // 📏 Gym measurements: cada 7 días (semanal) desde tu fecha de inicio en el módulo Gym
   try {
@@ -8367,7 +8440,7 @@ function renderRoutineDay() {
         : `<button class="hide-main" data-wd="${wd}" data-day="${iso}" data-key="${a.key}" title="Remove / replace">✕</button>`;
     return `<div class="routine-block ${a.work ? 'work' : ''} ${a.optional ? 'optional-activity' : ''} ${a.recoveryId ? 'recovery-mission' : ''} ${isDone ? 'done' : ''}">
       <span class="rb-time">${a.t}</span>
-      <div class="rb-body"><div class="rb-title">${studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
+      <div class="rb-body"><div class="rb-title">${studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${a.periodicKey?`<button class="edit-activity" data-life-chore-frequency="${a.periodicKey}" title="Edit reminder frequency" aria-label="Edit reminder frequency">${hunterInternalIcon('calendar-days')}</button>`:''} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
       <button class="rb-check ${isDone ? 'on' : ''}" data-day="${iso}" data-act="${a.recoveryId ? a.sourceAct : a.key}" ${a.recoveryId ? `data-recovery-complete="${a.recoveryId}" data-recovery-original="${a.recoveryOriginal}"` : ''}>${isDone ? '✓' : ''}</button>
     </div>`;
   }).join('');
@@ -8613,6 +8686,9 @@ document.addEventListener('click', async (e) => {
     load();
     return;
   }
+
+  const frequencyEdit=e.target.closest('[data-life-chore-frequency]');
+  if(frequencyEdit){await editLifeChoreFrequency(frequencyEdit.dataset.lifeChoreFrequency);return;}
 
   const sysEdit = e.target.closest('[data-life-activity-edit]');
   if (sysEdit) {
@@ -8929,6 +9005,7 @@ document.addEventListener('click', async (e) => {
 // Marca/desmarca el hábito en Habits según una actividad de Life.
 // Respeta sinónimos: Exercise se marca si ejercicio O gym; se desmarca solo si NINGUNA queda hecha.
 function habitosDeActividad(act, day='') {
+  if(act==='cleanbedroom')return [];
   // V170: default activities can override one or two linked habits permanently,
   // while custom activities keep their saved habit in routine_extra.
   if (ACT_TO_HABIT[act] || getLifeActivityOverrides()[act]) return lifeDefaultHabits(act, day);
