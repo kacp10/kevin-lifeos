@@ -2259,15 +2259,16 @@ document.addEventListener('click', e=>{
   if (e.target.closest('[data-timer-stop]')) {e.preventDefault();e.stopPropagation();stopGymTimer();}
 });
 function gymInputRow(id, idx, valueW, valueR, extra=false) {
-  const ex=EXERCISE_DB[id]||{}, mode=exerciseMode(id), label=extra?'Extra':`Set ${idx+1}`;
-  const kind='<select class="set-kind" aria-label="Set type"><option value="work">Work</option><option value="warmup">Warm-up</option></select>';
-  if (mode==='duration' || mode==='duration_weight') {
-    return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span>${mode==='duration_weight'?`<input class="set-w" type="number" step="0.5" min="0" placeholder="kg" value="${valueW||''}">`:''}<input class="set-r" type="number" min="1" placeholder="seconds" value="${valueR||''}"><button class="set-timer" data-start-ex-timer="${id}" title="Start timer">${hunterInternalIcon('clock')}</button>${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
-  }
-  const rir='<select class="set-rir" aria-label="Reps in reserve"><option value="">RIR</option>'+[0,1,2,3,4,5].map(n=>`<option value="${n}">${n}</option>`).join('')+'</select>';
-  if (mode==='reps') return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}">${rir}${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
-  if (mode==='bodyweight') return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}"><input class="set-w body-load" type="number" step="0.5" placeholder="+kg / -assist" value="${valueW||''}" title="Positive = added weight, negative = assistance">${rir}${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
-  return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><input class="set-w" type="number" step="0.5" min="0" placeholder="kg" value="${valueW||''}"><span class="set-x">×</span><input class="set-r" type="number" min="1" placeholder="reps" value="${valueR||''}">${rir}${kind}<button class="set-log" data-log="${id}">✓</button></div>`;
+  const mode=exerciseMode(id), label=extra?'Extra':`Set ${idx+1}`, timed=mode.startsWith('duration');
+  const kind='<select class="set-kind" aria-label="Set type" title="Work = working set; Warm-up = warm-up set"><option value="work" selected>Work</option><option value="warmup">Warm-up</option></select>';
+  const field=(label,html)=>`<label class="set-field"><span>${label}</span>${html}</label>`;
+  const weight=field('kg',`<input class="set-w" type="number" step="0.5" min="0" placeholder="—" value="${valueW??''}">`);
+  const bodyWeight=field('± kg',`<input class="set-w body-load" type="number" step="0.5" placeholder="—" value="${valueW??''}" title="Positive = added weight, negative = assistance">`);
+  const reps=field(timed?'sec':'reps',`<input class="set-r" type="number" min="1" placeholder="—" value="${valueR??''}">`);
+  const rir=field('RIR', '<select class="set-rir" aria-label="Reps in reserve (optional)" title="Reps in reserve (optional)"><option value="">—</option>'+[0,1,2,3,4,5].map(n=>`<option value="${n}">${n}</option>`).join('')+'</select>');
+  const timer=`<div class="set-field"><span>Timer</span><button type="button" class="set-timer" data-start-ex-timer="${id}" title="Start timer" aria-label="Start timer">${hunterInternalIcon('clock')}</button></div>`;
+  const fields=timed?(mode==='duration_weight'?weight:'')+reps+timer:mode==='reps'?reps+rir:mode==='bodyweight'?reps+bodyWeight+rir:weight+reps+rir;
+  return `<div class="set-row set-live ${extra?'set-extra':''}"><span class="set-n">${label}</span><div class="set-fields">${fields}</div>${kind}<button type="button" class="set-log" data-log="${id}" aria-label="Save ${label}">✓</button></div>`;
 }
 function targetLabel(id, reps) { const m=exerciseMode(id); return (m==='duration'||m==='duration_weight')?`${reps}`:`${reps} reps`; }
 function renderWorkout() {
@@ -2338,7 +2339,7 @@ function showWorkoutCelebration() {
     <div class="celebrate-icon">${hunterInternalIcon('party-popper')}</div>
     <h3>Great job!</h3>
     <p>Workout completed.<br>See you tomorrow.</p>
-    <button class="m-ok">Nice!</button></div>`;
+    <button class="m-ok gym-primary-action">Nice!</button></div>`;
   document.body.appendChild(back);
   requestAnimationFrame(() => back.classList.add('show'));
   const close = () => { back.classList.remove('show'); setTimeout(() => back.remove(), 280); };
@@ -2378,7 +2379,7 @@ document.getElementById('workoutBox')?.addEventListener('click', async (e) => {
   const settings=e.target.closest('[data-gym-timer-settings]');
   if(settings){
     const p=getGymPrefs(), back=document.createElement('div'); back.className='modal-back doc-back';
-    back.innerHTML=`<div class="modal-card doc-card gym-settings-card"><div class="doc-head"><h3>${hunterInternalIcon('timer')} Gym timers</h3><button class="doc-x">✕</button></div><div class="doc-body"><label class="toggle-line"><span>Auto-start rest timer</span><input id="gymAutoRest" type="checkbox" ${p.autoRest!==false?'checked':''}></label><label class="toggle-line"><span>Sound at zero</span><input id="gymTimerSound" type="checkbox" ${p.timerSound!==false?'checked':''}></label><label class="toggle-line"><span>Vibration</span><input id="gymTimerVibration" type="checkbox" ${p.timerVibration!==false?'checked':''}></label><label class="toggle-line"><span>Minimize after start</span><input id="gymTimerMinimize" type="checkbox" ${p.timerMinimize===true?'checked':''}></label><p class="hint">Timed exercises use seconds. Bodyweight exercises hide kilograms unless you add weight or assistance.</p><button class="m-ok" id="gymTimerSave">Save</button></div></div>`;
+    back.innerHTML=`<div class="modal-card doc-card gym-settings-card"><div class="doc-head"><h3>${hunterInternalIcon('timer')} Gym timers</h3><button class="doc-x">✕</button></div><div class="doc-body"><label class="toggle-line"><span>Auto-start rest timer</span><input id="gymAutoRest" type="checkbox" ${p.autoRest!==false?'checked':''}></label><label class="toggle-line"><span>Sound at zero</span><input id="gymTimerSound" type="checkbox" ${p.timerSound!==false?'checked':''}></label><label class="toggle-line"><span>Vibration</span><input id="gymTimerVibration" type="checkbox" ${p.timerVibration!==false?'checked':''}></label><label class="toggle-line"><span>Minimize after start</span><input id="gymTimerMinimize" type="checkbox" ${p.timerMinimize===true?'checked':''}></label><p class="hint">Timed exercises use seconds. Bodyweight exercises hide kilograms unless you add weight or assistance.</p><button class="m-ok gym-primary-action" id="gymTimerSave">Save</button></div></div>`;
     document.body.appendChild(back); requestAnimationFrame(()=>back.classList.add('show')); const close=()=>{back.classList.remove('show');setTimeout(()=>back.remove(),250)}; back.querySelector('.doc-x').onclick=close; 
     back.querySelector('#gymTimerSave').onclick=async()=>{p.autoRest=back.querySelector('#gymAutoRest').checked;p.timerSound=back.querySelector('#gymTimerSound').checked;p.timerVibration=back.querySelector('#gymTimerVibration').checked;p.timerMinimize=back.querySelector('#gymTimerMinimize').checked;await saveGymPrefs(p);close();toast('Gym timer settings saved');}; return;
   }

@@ -5054,3 +5054,95 @@ body.hunter-profile-open {
 .gym-measure-field-panel[hidden]{display:none!important}
 .gym-measure-help .hunter-inline-icon{vertical-align:middle;width:16px;height:16px;margin-right:4px}
 @media(max-width:360px){.gym-measure-guide-detail{grid-template-columns:minmax(65px,80px) minmax(0,1fr);gap:8px;padding:8px}}
+
+/* V227 · Gym responsive controls and modal alignment (Gym only). */
+.hunter-ex .set-live {
+  display:grid; grid-template-columns:54px minmax(0,320px) minmax(96px,1fr) 44px;
+  gap:8px; align-items:end; min-width:0;
+}
+.hunter-ex .set-live .set-n { width:auto; align-self:center; white-space:nowrap; }
+.hunter-ex .set-fields { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; min-width:0; }
+.hunter-ex .set-field { display:grid; grid-template-rows:auto 40px; gap:4px; min-width:0; text-align:center; }
+.hunter-ex .set-field>span { font-size:.68rem; line-height:1.15; color:var(--mut); white-space:nowrap; }
+.hunter-ex .set-live .set-w,.hunter-ex .set-live .set-r,.hunter-ex .set-live .set-rir,.hunter-ex .set-live .set-timer {
+  width:100%; min-width:0; max-width:none; min-height:40px; height:40px; margin:0; padding:5px 4px;
+  border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--txt);
+  font-family:inherit; font-size:.85rem; text-align:center; color-scheme:dark;
+}
+.hunter-ex .set-live .set-timer { display:grid; place-items:center; }
+.hunter-ex .set-live .set-kind {
+  width:96px; min-width:0; height:40px; min-height:40px; margin:0; padding:4px 5px;
+  border:1px solid transparent; border-radius:8px; background:transparent; color:var(--mut);
+  font-family:inherit; font-size:.76rem; font-weight:600; color-scheme:dark; cursor:pointer;
+  justify-self:start;
+}
+.hunter-ex .set-live .set-kind:has(option[value=warmup]:checked) { color:var(--txt); border-color:var(--line); background:rgba(255,255,255,.045); }
+.hunter-ex .set-live .set-log { width:44px; height:40px; min-height:40px; margin:0; border-radius:9px; }
+.hunter-ex .set-live :is(input,select,button):focus-visible { outline:2px solid var(--txt); outline-offset:2px; }
+.hunter-ex .set-done .set-undo { flex:0 0 44px; width:44px; height:40px; }
+.hunter-ex .set-done .set-val { min-width:0; overflow-wrap:anywhere; }
+@media(max-width:600px) {
+  .hunter-ex .set-live { grid-template-columns:minmax(0,1fr) 88px 44px; gap:5px 6px; }
+  .hunter-ex .set-live .set-n { grid-column:1; grid-row:1; align-self:center; }
+  .hunter-ex .set-live .set-kind { grid-column:2/4; grid-row:1; justify-self:end; height:40px; min-height:40px; }
+  .hunter-ex .set-live .set-fields { grid-column:1/3; grid-row:2; }
+  .hunter-ex .set-live .set-log { grid-column:3; grid-row:2; }
+  .hunter-ex .set-field { grid-template-rows:auto 44px; }
+  .hunter-ex .set-live .set-w,.hunter-ex .set-live .set-r,.hunter-ex .set-live .set-rir,.hunter-ex .set-live .set-timer,.hunter-ex .set-live .set-log,.hunter-ex .set-done .set-undo { min-height:44px; height:44px; }
+}
+
+/* Shared Gym primary actions match Log this week; secondary actions match Guide. */
+.gym225-body .m-ok,.gym-settings-card .gym-primary-action,.celebrate-card .gym-primary-action {
+  appearance:none; display:flex; align-items:center; justify-content:center; gap:6px;
+  min-height:44px; width:100%; padding:10px 16px; margin:12px 0;
+  border:0; border-radius:10px; font:inherit; font-size:.88rem; font-weight:800;
+  background:linear-gradient(135deg,var(--gold),#d99a1f); color:#221a06; cursor:pointer;
+}
+.gym225-body .m-ok:disabled { opacity:.6; cursor:wait; }
+.gym225-body .btn-mini {
+  appearance:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  background:transparent; border:1px solid transparent; border-radius:10px; color:var(--txt);
+  font-family:inherit; font-size:.82rem; font-weight:600; line-height:1.2;
+  min-height:44px; padding:8px 12px; text-align:center; cursor:pointer; white-space:normal;
+}
+.gym225-body .btn-mini:hover { background:rgba(255,255,255,.045); }
+.gym225-body .btn-mini.ghost { border-color:var(--line); }
+.gym225-body .btn-mini[data-delete] { color:var(--hp); }
+.gym225-body .g225-tools { align-items:end; gap:8px; margin:8px 0 12px; }
+.gym225-body .g225-tools>.g225-field { margin:0; }
+.gym225-body .g225-tools>.btn-mini { flex:0 0 auto; }
+.gym225-body .g225-field { min-width:0; margin:4px 0; gap:5px; }
+.gym225-body .g225-field>span { line-height:1.2; }
+.gym225-body .g225-field input,.gym225-body .g225-field select,.gym225-body .g225-field textarea,
+.gym225-body .g225-food-row input,.gym225-body .g225-tools>input {
+  margin:0; min-height:44px; width:100%; border-radius:9px; color-scheme:dark;
+}
+.gym225-body .g225-fields { gap:8px 12px; align-items:end; }
+.gym225-body .toggle-line { min-height:44px; gap:12px; }
+.gym225-body .toggle-line input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; flex:0 0 18px; accent-color:var(--ok); }
+.gym225-body .g225-date-tools { display:grid; grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)); align-items:end; }
+.gym225-body .g225-date-tools.g225-date-single { grid-template-columns:minmax(0,2fr) minmax(0,1fr); }
+.gym225-body .g225-date-tools>button { width:100%; }
+.gym225-body .g225-date-tools>button,.gym225-body .g225-action-pair>.btn-mini { border-color:var(--line); }
+.gym225-body .g225-action-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.gym225-body .g225-action-pair>button { margin:0; min-width:0; width:100%; }
+.gym225-body .g225-steps-hint { grid-column:1/-1; font-size:.74rem; line-height:1.35; color:var(--mut); margin:0 0 4px; }
+.gym225-body .g225-summary { align-items:stretch; }
+.gym225-body .g225-summary>b { display:flex; align-items:center; min-height:42px; }
+.gym225-body .g225-summary>b:last-child:nth-child(odd) { grid-column:1/-1; }
+.gym225-body .g225-meal>.row-between { align-items:center; gap:8px; margin-bottom:4px; }
+.gym225-body .g225-meal>.row-between>button { min-width:72px; }
+.gym225-body .g225-food-row { grid-template-columns:minmax(0,1fr) minmax(68px,86px) 44px; }
+.gym225-body .g225-food-row>button { width:44px; padding:0; }
+.gym225-body [data-portions] { min-height:28px; padding:4px 6px; font-size:.7rem; }
+.gym225-body summary { color:var(--txt); font-weight:600; }
+.gym225-body { scrollbar-color:#514962 var(--panel); scrollbar-width:thin; }
+@media(max-width:600px) {
+  .gym225-body .g225-date-tools { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .gym225-body .g225-date-tools>.g225-field { grid-column:1/-1; }
+  .gym225-body .g225-date-tools.g225-date-single { grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); }
+  .gym225-body .g225-date-tools.g225-date-single>.g225-field { grid-column:auto; }
+  .gym225-body .g225-tools:not(.g225-date-tools)>.g225-field,.gym225-body .g225-tools:not(.g225-date-tools)>input { flex:1 0 100%; }
+  .gym225-body .g225-tools:not(.g225-date-tools)>.btn-mini { flex:1 1 0; min-width:0; border-color:var(--line); }
+  .gym225-body .g225-field input,.gym225-body .g225-field select,.gym225-body .g225-field textarea { font-size:16px; }
+}
