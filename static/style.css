@@ -842,11 +842,9 @@ select.a-edit { width: 100%; font-size: .74rem; padding: 4px 2px; }
 .ex-target { color: var(--mut); font-size: .82rem; }
 .ex-coach { margin: 10px 0 6px; font-size: .84rem; line-height: 1.5; }
 .ex-last { color: var(--mut); }
-.ex-suggest { color: var(--gold); font-weight: 600; }
+.ex-suggest { color: var(--txt); font-weight: 700; }
 .ex-prog { font-weight: 700; margin-top: 2px; }
-.ex-prog.ok { color: var(--ok); }
-.ex-prog.bad { color: var(--hp, #ff5c7a); }
-.ex-prog.mut { color: var(--mut); }
+.ex-prog.ok, .ex-prog.bad, .ex-prog.mut { color: var(--txt); }
 .ex-sets { margin-top: 8px; }
 .set-row {
   display: flex; align-items: center; gap: 8px; padding: 6px 0;
@@ -949,8 +947,10 @@ select.a-edit { width: 100%; font-size: .74rem; padding: 4px 2px; }
   border-radius: 8px; padding: 5px 10px; font-size: .78rem; cursor: pointer;
 }
 .set-adj:hover { border-color: var(--accent); color: var(--txt); }
-.ex-variation { margin-top: 4px; color: var(--gold); }
-.ex-variation .link-like { color: var(--gold); font-weight: 700; }
+.ex-variation { margin-top: 4px; color: var(--txt); font-weight: 700; }
+.ex-variation button.link-like { appearance: none; background: transparent; border: 0; padding: 0; color: var(--txt); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.ex-variation button.link-like:hover { opacity: .8; }
+.ex-variation button.link-like:focus-visible { outline: 2px solid var(--txt); outline-offset: 3px; border-radius: 2px; }
 
 .alt-card { width: min(520px, 92vw); }
 .alt-body { display: flex; flex-direction: column; gap: 8px; }
@@ -3882,7 +3882,7 @@ body.hunter-profile-open {
 .hunter-ex .ex-name{display:flex;align-items:center;gap:7px}
 .hunter-ex .ex-check{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:50%;background:rgba(78,255,163,.14);color:var(--ok);font-size:.7rem}
 .hunter-ex .replace-btn,.hunter-ex .restore-btn{min-width:34px;padding:7px;border-radius:9px}
-.ex-trend{font-size:.76rem;margin-top:5px}.ex-trend.ok{color:var(--ok)}.ex-trend.bad{color:#ff9c7a}.ex-trend.mut{color:var(--mut)}
+.ex-trend{font-size:.76rem;margin-top:5px;font-weight:700}.ex-trend.ok,.ex-trend.bad,.ex-trend.mut{color:var(--txt)}
 .set-row .body-load{max-width:112px;font-size:.72rem}
 .set-timer{border:1px solid rgba(89,193,255,.45);background:rgba(89,193,255,.08);color:#8ed8ff;border-radius:8px;padding:7px 9px;cursor:pointer}
 .gym-timer-float{position:fixed;z-index:10020;right:18px;bottom:18px;display:flex;align-items:center;gap:18px;min-width:260px;padding:12px 14px;border:1px solid rgba(78,255,163,.55);border-radius:14px;background:rgba(7,15,20,.96);box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 22px rgba(78,255,163,.12);backdrop-filter:blur(12px)}
@@ -4937,9 +4937,11 @@ body.hunter-profile-open {
 
 /* V222 scoped visual refinements */
 .celebrate-icon>.hunter-inline-icon{width:1em;height:1em}
-#gymBaselineEdit{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-width:36px;min-height:36px;padding:6px;margin-inline-start:6px;border:1px solid #8d7548;border-radius:9px;background:rgba(212,175,55,.09);color:#e4bf70;cursor:pointer;text-decoration:none}
-#gymBaselineEdit .hunter-inline-icon{color:#e4bf70;width:18px;height:18px}
-#gymBaselineEdit:focus-visible,.gym-guide-section summary:focus-visible{outline:2px solid #e4bf70;outline-offset:2px}
+#gymBaselineEdit{display:inline-flex;align-items:center;justify-content:center;gap:4px;vertical-align:middle;min-height:32px;padding:6px 10px;margin-inline-start:6px;border:0;background:transparent;color:var(--txt);font-family:inherit;font-size:.82rem;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap;flex-shrink:0}
+#gymBaselineEdit .hunter-inline-icon{color:currentColor;width:15px;height:15px}
+#gymBaselineEdit:hover{background:rgba(255,255,255,.045)}
+#gymBaselineEdit:focus-visible{outline:2px solid var(--txt);outline-offset:2px}
+.gym-guide-section summary:focus-visible{outline:2px solid #e4bf70;outline-offset:2px}
 .gym-goal-row>span,.gym-goal-row>b{min-width:0;overflow-wrap:anywhere}
 .doc-body .gym-guide-section{padding:0;margin:0 0 8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);overflow:hidden}
 .doc-body .gym-guide-section:last-child{border-bottom:1px solid var(--line)}
