@@ -5032,3 +5032,23 @@ body.hunter-profile-open {
 .gym225-body [data-catalog] details{padding:8px 0}
 .gym225-body [data-catalog] summary{min-height:30px;display:list-item}
 @media(max-width:600px){.set-row .set-kind{min-height:44px}.set-live .set-rir{min-height:44px}.gym225-body .g225-tools>[name=search]{flex-basis:100%}}
+
+/* V227 · Measurement guide, scoped to the existing Gym form and guide. */
+.gym-measure-label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin:2px 0}
+.gym-measure-label .mfield-lab{margin:0;min-width:0}
+.gym-measure-field-help{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--mut);cursor:pointer;padding:0}
+.gym-measure-field-help:hover,.gym-measure-field-help[aria-expanded=true]{color:var(--gold);border-color:var(--line)}
+.gym-measure-field-help:focus-visible,.gym-measure-guide-general summary:focus-visible,.gym-measure-guide-item summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.gym-measure-guide-general,.gym-measure-guide-item{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025);margin:0 0 8px;min-width:0}
+.gym-measure-guide-general>summary,.gym-measure-guide-item>summary{cursor:pointer;padding:10px 12px;color:var(--txt);font-size:.84rem;font-weight:600;line-height:1.4}
+.gym-measure-guide-general>summary .hunter-inline-icon{vertical-align:middle;margin-right:6px;width:16px;height:16px}
+.gym-measure-guide-general>.gym-measure-guide-list{padding:0 8px 4px}
+.gym-measure-guide-list>p{font-size:.78rem;text-align:left;margin:8px 0 12px;line-height:1.5}
+.gym-measure-guide-detail{display:grid;grid-template-columns:minmax(75px,104px) minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;color:var(--txt)}
+.gym-measure-guide-detail .gym-measure-diagram{display:block;width:100%;height:auto;max-height:150px;color:var(--txt)}
+.gym-measure-guide-detail strong{font-size:.85rem;display:block;margin-bottom:4px}
+.gym-measure-guide-detail p{font-size:.78rem;line-height:1.5;text-align:left;margin:0;overflow-wrap:anywhere}
+.gym-measure-field-panel{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025);margin:0 0 10px}
+.gym-measure-field-panel[hidden]{display:none!important}
+.gym-measure-help .hunter-inline-icon{vertical-align:middle;width:16px;height:16px;margin-right:4px}
+@media(max-width:360px){.gym-measure-guide-detail{grid-template-columns:minmax(65px,80px) minmax(0,1fr);gap:8px;padding:8px}}
