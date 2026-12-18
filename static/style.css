@@ -5178,16 +5178,18 @@ body.hunter-profile-open {
   -webkit-appearance:none;
   appearance:none;
   inline-size:100%;
-  padding:0 8px;
+  /* Native iOS date text needs vertical padding inside the 44px border box. */
+  padding:10px 8px;
   text-align:center;
-  line-height:normal;
+  line-height:22px;
 }
 .gym225-body .g225-field input[type=date]::-webkit-date-and-time-value {
   min-width:0;
   max-width:100%;
   margin:0;
+  padding:0;
   text-align:center;
-  line-height:normal;
+  line-height:22px;
 }
 .gym225-body .g225-field input[type=date]::-webkit-datetime-edit {
   min-width:0;
