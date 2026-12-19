@@ -5438,7 +5438,10 @@ body.hunter-profile-open {
 }
 
 /* V227 · Modal scroll isolation: only the current dialog can consume scroll. */
+/* Keep the viewport canvas dark when the fixed body is shifted to lock scroll.
+   The root must paint its own background instead of relying on body propagation. */
 html.life-modal-scroll-locked {
+  background-color:var(--bg);
   scrollbar-gutter:stable;
   overflow:hidden !important;
   overscroll-behavior:none;
