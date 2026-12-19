@@ -696,6 +696,40 @@ def _add_corpecol_viajes(con):
         raise
 
 
+def ensure_todo_life_schema(con):
+    """Add a nullable, unique one-to-one link. Existing activities stay unchanged."""
+    if db_layer.IS_PG:
+        con.execute("ALTER TABLE routine_extra ADD COLUMN IF NOT EXISTS todo_id INTEGER DEFAULT NULL")
+    else:
+        columns = {r[1] for r in con.execute("PRAGMA table_info(routine_extra)").fetchall()}
+        if 'todo_id' not in columns:
+            con.execute("ALTER TABLE routine_extra ADD COLUMN todo_id INTEGER DEFAULT NULL")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS routine_extra_todo_unique ON routine_extra(todo_id)")
+    con.commit()
+
+
+def todo_life_today():
+    return datetime.now(timezone(timedelta(hours=-5))).date().isoformat()
+
+
+def todo_life_date(value):
+    value = str(value or '')
+    try:
+        return value if date.fromisoformat(value).isoformat() == value else ''
+    except ValueError:
+        return ''
+
+
+def todo_life_checks(con, extra_id):
+    return [dict(r)['day'] for r in con.execute(
+        'SELECT day FROM routine_done WHERE activity=? ORDER BY day', (f'extra_{extra_id}',)).fetchall()]
+
+
+def todo_life_lock(con, todo_id):
+    # A write lock on the note serializes scheduling, deleting and completing it.
+    con.execute('UPDATE todos SET done=done WHERE id=?', (todo_id,))
+
+
 def init_db():
     """Crea las tablas y siembra los datos de Kevin la primera vez."""
     # Evaluar si es primera vez ANTES de conectar (sqlite crea el archivo al conectar)
@@ -916,6 +950,8 @@ def init_db():
         amount INTEGER DEFAULT 0, PRIMARY KEY (item, due_month, compra_id));
     ''')
     ensure_gym_rir_schema(con)
+    ensure_todo_life_schema(con)
+    apply_migration(con, 'v227_todo_life', 'One-shot Life activity linked to a field note')
     apply_migration(con, 'v225_gym_rir', 'Optional RIR for gym sets; historical values remain unknown')
     apply_migration(con, 'v226_gym_set_type', 'Optional work/warmup classification; historical values remain unknown')
     # V117: fecha de finalización para retirar hitos completados después de 24 horas.
@@ -2386,7 +2422,6 @@ def state():
     courses_done = [dict(r) for r in d.execute('SELECT * FROM courses_done ORDER BY id DESC')]
     skills = [dict(r) for r in d.execute('SELECT * FROM skills ORDER BY name')]
     course_skills = [dict(r) for r in d.execute('SELECT * FROM course_skills ORDER BY course_id, skill_id')]
-    routine_extra = [dict(r) for r in d.execute('SELECT * FROM routine_extra')]
     routine_hidden = [f"{r['weekday']}|{r['akey']}" for r in d.execute('SELECT weekday, akey FROM routine_hidden')]
     routine_hidden_day = [f"{r['day']}|{r['akey']}" for r in d.execute('SELECT day, akey FROM routine_hidden_day')]
     journal = [dict(r) for r in d.execute('SELECT * FROM journal ORDER BY day DESC, id DESC')]
@@ -2405,13 +2440,17 @@ def state():
     shopping = [dict(r) for r in d.execute('SELECT * FROM shopping ORDER BY sort_order, id')]
     # V119: una sola limpieza por día. Los To-do marcados ayer o antes se retiran;
     # los completados hoy permanecen visibles y tachados durante el resto del día.
-    today_iso = date.today().isoformat()
+    today_iso = todo_life_today()
     todo_cleanup = d.execute("SELECT value FROM config WHERE key='todo_cleanup_day'").fetchone()
     last_cleanup = dict(todo_cleanup).get('value', '') if todo_cleanup else ''
     if last_cleanup != today_iso:
+        # Detach retired note IDs but keep the one-shot activity and its history.
+        # Negative extra IDs are unique tombstones, never live notebook IDs.
+        d.execute("UPDATE routine_extra SET todo_id=-id WHERE todo_id IN (SELECT id FROM todos WHERE done=1 AND completed_at<>'' AND completed_at<?)", (today_iso,))
         d.execute("DELETE FROM todos WHERE done=1 AND completed_at<>'' AND completed_at<?", (today_iso,))
         d.execute("INSERT OR REPLACE INTO config (key,value) VALUES ('todo_cleanup_day',?)", (today_iso,))
         d.commit()
+    routine_extra = [dict(r) for r in d.execute('SELECT * FROM routine_extra')]
     todos = [dict(r) for r in d.execute('SELECT * FROM todos ORDER BY done, id DESC')]
     extra_debts = [dict(r) for r in d.execute('SELECT * FROM extra_debts')]
     # 'abonado' de una deuda registrada = abono guardado en su columna (checks nuevos + abonos parciales)
@@ -4672,23 +4711,37 @@ def routine_extra_new():
 def routine_extra_update(i):
     """V170: edit a custom Life activity without recreating or moving its schedule."""
     j = request.json or {}
-    row = db().execute('SELECT 1 FROM routine_extra WHERE id=?', (i,)).fetchone()
+    row = db().execute('SELECT * FROM routine_extra WHERE id=?', (i,)).fetchone()
     if not row:
         return jsonify(error='Activity not found'), 404
     title = str(j.get('title') or '').strip()
     if not title:
         return jsonify(error='Activity name is required'), 400
-    db().execute('''UPDATE routine_extra SET time=?, title=?, descr=?, habit=? WHERE id=?''',
-                 (str(j.get('time') or ''), title, str(j.get('descr') or ''),
-                  str(j.get('habit') or ''), i))
-    db().commit()
+    with transaction() as con:
+        todo_id = dict(row).get('todo_id')
+        if todo_id:
+            todo_life_lock(con, todo_id)
+            if todo_life_checks(con, i):
+                return jsonify(error='Completed activity history is protected'), 409
+        con.execute("UPDATE routine_extra SET time=?, title=?, descr=?, habit=? WHERE id=?",
+                    (str(j.get('time') or ''), title, str(j.get('descr') or ''),
+                     str(j.get('habit') or ''), i))
+        if todo_id:
+            con.execute('UPDATE todos SET texto=? WHERE id=? AND done=0', (title, todo_id))
     return jsonify(ok=True)
 
 
 @app.delete('/api/routine_extra/<int:i>')
 def routine_extra_del(i):
-    db().execute('DELETE FROM routine_extra WHERE id=?', (i,))
-    db().commit()
+    with transaction() as con:
+        row = con.execute('SELECT todo_id FROM routine_extra WHERE id=?', (i,)).fetchone()
+        todo_id = dict(row).get('todo_id') if row else None
+        if todo_id:
+            todo_life_lock(con, todo_id)
+            if todo_life_checks(con, i):
+                return jsonify(error='Completed activity history is protected'), 409
+        # Removing a pending linked activity returns its note to the notebook.
+        con.execute('DELETE FROM routine_extra WHERE id=?', (i,))
     return jsonify(ok=True)
 
 
@@ -4804,33 +4857,87 @@ def todo_new():
     return jsonify(ok=True)
 
 
+@app.post('/api/todo/schedule')
+def todo_schedule():
+    j = request.get_json(silent=True) or {}
+    try:
+        tid = int(j.get('id'))
+    except (TypeError, ValueError):
+        return jsonify(error='Invalid note'), 400
+    today = todo_life_today()
+    day = todo_life_date(j.get('day'))
+    time = str(j.get('time') or '').strip()
+    descr = str(j.get('descr') or '').strip()
+    habit = str(j.get('habit') or '').strip()
+    if not day or day < today or (time and not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', time)):
+        return jsonify(error='Choose today or a future date and a valid time'), 400
+    if len(descr) > 2000:
+        return jsonify(error='Description is too long'), 400
+    with transaction() as con:
+        todo_life_lock(con, tid)
+        note = con.execute('SELECT * FROM todos WHERE id=?', (tid,)).fetchone()
+        if not note:
+            return jsonify(error='Note not found'), 404
+        note = dict(note)
+        if note['done']:
+            return jsonify(error='This note is already completed'), 409
+        if habit and not con.execute('SELECT 1 FROM habits WHERE name=?', (habit,)).fetchone():
+            return jsonify(error='Linked habit not found'), 400
+        old = con.execute('SELECT id,title FROM routine_extra WHERE todo_id=?', (tid,)).fetchone()
+        if old:
+            eid = dict(old)['id']
+            if todo_life_checks(con, eid):
+                return jsonify(error='This activity is already completed'), 409
+            con.execute('UPDATE routine_extra SET time=?,descr=?,day=?,effective_from=?,habit=? WHERE id=?',
+                        (time, descr, day, day, habit, eid))
+        else:
+            con.execute("""INSERT INTO routine_extra
+                (time,title,descr,weekday,day,habit,scheduled,effective_from,weekdays_json,todo_id)
+                VALUES (?,?,?,-1,?,?,0,?,'',?)""",
+                (time, note['texto'], descr, day, habit, day, tid))
+            eid = dict(con.execute('SELECT id FROM routine_extra WHERE todo_id=?', (tid,)).fetchone())['id']
+    return jsonify(ok=True, extra_id=eid, day=day)
+
+
 @app.post('/api/todo/toggle')
 def todo_toggle():
     j = request.json or {}
     tid = int(j['id'])
-    row = db().execute('SELECT done FROM todos WHERE id=?', (tid,)).fetchone()
-    if not row:
-        return jsonify(error='no encontrado'), 404
-    next_done = 0 if dict(row)['done'] else 1
-    completed_at = date.today().isoformat() if next_done else ''
-    db().execute('UPDATE todos SET done=?, completed_at=? WHERE id=?',
-                 (next_done, completed_at, tid))
-    db().commit()
+    with transaction() as con:
+        todo_life_lock(con, tid)
+        row = con.execute('SELECT done FROM todos WHERE id=?', (tid,)).fetchone()
+        if not row:
+            return jsonify(error='no encontrado'), 404
+        if con.execute('SELECT 1 FROM routine_extra WHERE todo_id=?', (tid,)).fetchone():
+            return jsonify(error='Complete or reopen this activity in Life'), 409
+        next_done = 0 if dict(row)['done'] else 1
+        completed_at = todo_life_today() if next_done else ''
+        con.execute('UPDATE todos SET done=?, completed_at=? WHERE id=?',
+                    (next_done, completed_at, tid))
     return jsonify(ok=True)
 
 
 @app.delete('/api/todo/<int:i>')
 def todo_del(i):
-    db().execute('DELETE FROM todos WHERE id=?', (i,))
-    db().commit()
+    with transaction() as con:
+        todo_life_lock(con, i)
+        linked = con.execute('SELECT id FROM routine_extra WHERE todo_id=?', (i,)).fetchone()
+        if linked:
+            eid = dict(linked)['id']
+            if not todo_life_checks(con, eid):
+                con.execute('DELETE FROM routine_extra WHERE id=?', (eid,))
+            else:
+                con.execute('UPDATE routine_extra SET todo_id=-id WHERE id=?', (eid,))
+        con.execute('DELETE FROM todos WHERE id=?', (i,))
     return jsonify(ok=True)
 
 
 @app.post('/api/todo/clear_done')
 def todo_clear_done():
     """Elimina los pendientes completados en una sola operación atómica."""
-    cur = db().execute('DELETE FROM todos WHERE done=1')
-    db().commit()
+    with transaction() as con:
+        con.execute('UPDATE routine_extra SET todo_id=-id WHERE todo_id IN (SELECT id FROM todos WHERE done=1)')
+        cur = con.execute('DELETE FROM todos WHERE done=1')
     return jsonify(ok=True, deleted=max(cur.rowcount or 0, 0))
 
 
@@ -6008,6 +6115,50 @@ def gym_set_del(i):
 @app.post('/api/routine')
 def routine():
     j = request.json
+    activity = str(j['activity'])
+    match = re.fullmatch(r'extra_(\d+)', activity)
+    if match:
+        con = db()
+        eid = int(match.group(1))
+        raw = con.execute('SELECT * FROM routine_extra WHERE id=?', (eid,)).fetchone()
+        if isinstance(j.get('done'), bool) and (not raw or not dict(raw).get('todo_id')):
+            return jsonify(error='Linked activity no longer exists; refresh Life'), 409
+        if raw and dict(raw).get('todo_id'):
+            tid = dict(raw)['todo_id']
+            with transaction() as tx:
+                todo_life_lock(tx, tid)
+                tx.execute('UPDATE routine_extra SET todo_id=todo_id WHERE id=?', (eid,))
+                raw = tx.execute('SELECT * FROM routine_extra WHERE id=? AND todo_id=?', (eid, tid)).fetchone()
+                if not raw:
+                    return jsonify(error='Activity was removed; refresh Life'), 409
+                extra = dict(raw)
+                day = todo_life_date(j.get('day'))
+                if not day or day < extra['day'] or day > todo_life_today():
+                    return jsonify(error='Check this activity on or after its scheduled date, not in the future'), 400
+                checks = todo_life_checks(tx, eid)
+                # An explicit target state makes retries safe and prevents double checks.
+                desired = j.get('done')
+                if not isinstance(desired, bool):
+                    desired = day not in checks
+                if desired:
+                    if any(d != day for d in checks):
+                        return jsonify(error='This activity was already completed on another date'), 409
+                    if day not in checks:
+                        tx.execute('INSERT INTO routine_done (day,activity,note) VALUES (?,?,?)',
+                                   (day, activity, j.get('note', '')))
+                        tx.execute('UPDATE todos SET done=1,completed_at=? WHERE id=?',
+                                   (todo_life_today(), tid))
+                elif day in checks:
+                    tx.execute('DELETE FROM routine_done WHERE day=? AND activity=?', (day, activity))
+                    # Undo is explicit: restore a note even if daily cleanup retired it.
+                    # Use a fresh ID when detached, rather than reusing an old notebook ID.
+                    if tid < 0:
+                        new_note = tx.execute("INSERT INTO todos (texto,done,created,completed_at) VALUES (?,0,?,'') RETURNING id",
+                                              (extra['title'], todo_life_today())).fetchone()
+                        tx.execute('UPDATE routine_extra SET todo_id=? WHERE id=?', (dict(new_note)['id'], eid))
+                    else:
+                        tx.execute("UPDATE todos SET done=0,completed_at='' WHERE id=?", (tid,))
+            return jsonify(ok=True, done=desired)
     cur = db().execute('SELECT 1 FROM routine_done WHERE day=? AND activity=?',
                        (j['day'], j['activity'])).fetchone()
     if cur:

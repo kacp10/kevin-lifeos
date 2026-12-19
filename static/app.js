@@ -3145,7 +3145,103 @@ function closeShoppingModal() {
 }
 document.getElementById('openShoppingBtn')?.addEventListener('click', openShoppingModal);
 
+/* ====== Modal scroll isolation: works for ordinary and nested dialogs ====== */
+(function installModalScrollIsolation(){
+  const selectors='.modal-back, #todoPanel.as-modal, #shoppingPanel.as-modal, .wish-feature-backdrop, .pirate-awakening';
+  const root=document.documentElement;
+  let saved=null, touch=null, scheduled=false;
+  function topDialog(){
+    const visible=[...document.querySelectorAll(selectors)].filter(el=>el.isConnected&&el.getClientRects().length&&getComputedStyle(el).display!=='none');
+    return visible.reduce((best,el)=>!best||(Number.parseInt(getComputedStyle(el).zIndex,10)||0)>=(Number.parseInt(getComputedStyle(best).zIndex,10)||0)?el:best,null);
+  }
+  function sync(){
+    const active=topDialog();
+    if(active&&!saved){
+      saved={x:window.scrollX,y:window.scrollY};
+      root.style.setProperty('--life-modal-lock-top',`-${saved.y}px`);
+      root.classList.add('life-modal-scroll-locked');
+    }else if(!active&&saved){
+      const pos=saved;saved=null;touch=null;
+      root.classList.remove('life-modal-scroll-locked');
+      root.style.removeProperty('--life-modal-lock-top');
+      window.scrollTo({left:pos.x,top:pos.y,behavior:'instant'});
+    }
+  }
+  function queueSync(){
+    if(scheduled)return;scheduled=true;
+    requestAnimationFrame(()=>{scheduled=false;sync();});
+  }
+  function allowScroll(target,dialog,dx,dy){
+    if(!dialog||!target||!dialog.contains(target))return false;
+    const horizontal=Math.abs(dx)>Math.abs(dy);
+    const delta=horizontal?dx:dy;
+    if(!delta)return true;
+    // Preserve native range-slider gestures, text selection, and scrollable fields.
+    if(horizontal&&target.closest?.('input[type=range]'))return true;
+    for(let el=target.nodeType===1?target:target.parentElement;el;el=el.parentElement){
+      const css=getComputedStyle(el);
+      const overflow=horizontal?css.overflowX:css.overflowY;
+      if(/^(auto|scroll|overlay)$/.test(overflow)){
+        const extent=horizontal?el.scrollWidth-el.clientWidth:el.scrollHeight-el.clientHeight;
+        const offset=horizontal?el.scrollLeft:el.scrollTop;
+        if(extent>1&&(delta>0?offset<extent-1:offset>0))return true;
+      }
+      if(el===dialog)break;
+    }
+    return false;
+  }
+  document.addEventListener('wheel',e=>{
+    const active=topDialog();if(!active||e.ctrlKey)return;
+    if(!allowScroll(e.target,active,e.deltaX,e.deltaY)&&e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
+  document.addEventListener('touchstart',e=>{
+    touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;
+  },{capture:true,passive:true});
+  document.addEventListener('touchmove',e=>{
+    const active=topDialog();if(!active||!touch||e.touches.length!==1)return;
+    const t=e.touches[0],dx=touch.x-t.clientX,dy=touch.y-t.clientY;touch={x:t.clientX,y:t.clientY};
+    if(!allowScroll(e.target,active,dx,dy)&&e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
+  document.addEventListener('touchend',()=>{touch=null;},{capture:true,passive:true});
+  document.addEventListener('touchcancel',()=>{touch=null;},{capture:true,passive:true});
+  const observer=new MutationObserver(queueSync);
+  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+  sync();
+})();
+
 /* ====== TO-DO LIST (bloc de notas de actividades) ====== */
+function todoLifeActivity(id){
+  return (S.routine_extra||[]).find(x=>Number(x.todo_id)===Number(id));
+}
+function todoLifeDateValid(iso){
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso)&&Number.isFinite(Date.parse(iso+'T00:00:00Z'))&&new Date(iso+'T00:00:00Z').toISOString().slice(0,10)===iso;
+}
+function todoLifeVisible(extra,iso,checks=S.rdone||[],today=hoyLocal()){
+  const key='extra_'+extra.id;
+  if(checks.includes(iso+'|'+key))return true;
+  return !!extra.todo_id&&iso>=extra.day&&(iso===today||iso===extra.day&&iso>today)&&!checks.some(x=>x.endsWith('|'+key));
+}
+async function scheduleTodoLife(note){
+  const old=todoLifeActivity(note.id),today=hoyLocal();
+  if(note.done){if(old)toast('Reopen the completed activity in Life.');return;}
+  let values=[old?.day&&old.day>=today?old.day:today,old?.time||'',old?.descr||'',old?.habit||''];
+  const options=[{v:'',t:'— Free (no habit)'},...(S.habits||[]).map(h=>({v:esc(h.name),t:esc(h.name)}))];
+  for(;;){
+    const r=await modal({icon:hunterInternalIcon('calendar-days'),title:old?'Reschedule in Life':'Schedule in Life',
+      text:`<b>${esc(note.texto)}</b><br>Stays in Life until completed. Your note remains pending.`,
+      fields:[{type:'date',label:'Date',value:values[0],min:today},{type:'time',label:'Time (optional)',value:values[1]},
+        {type:'text',label:'Description (optional)',value:values[2]},{type:'select',label:'Linked habit',value:esc(values[3]),options}],
+      okText:old?'Save schedule':'Add to Life',cancelText:'Cancel',lockClose:true,
+      onMount:back=>back.querySelector('.modal-card').classList.add('todo-life-schedule-card')});
+    if(!r)return;
+    values=r;
+    if(!todoLifeDateValid(r[0])||r[0]<today||(r[1]&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r[1]))){toast('Choose today or a future date and valid time.','warn');continue;}
+    try{
+      await api('/api/todo/schedule',{body:{id:Number(note.id),day:r[0],time:r[1],descr:r[2],habit:r[3]}});
+      toast('Activity scheduled in Life');await load();return;
+    }catch(err){toast(err.message||'Could not schedule activity','err');return;}
+  }
+}
 function openTodoModal() {
   const panel = document.getElementById('todoPanel');
   if (!panel) return;
@@ -3175,6 +3271,8 @@ document.getElementById('openTodoBtn')?.addEventListener('click', openTodoModal)
 function renderTodos() {
   const cont = document.getElementById('todoList');
   const paper = cont?.closest('.notebook-paper');
+  const hint=document.querySelector('#todoPanel .notebook-head p');
+  if(hint)hint.textContent='Schedule notes in Life. Completed notes retire tomorrow.';
   if (paper) paper.dataset.date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
   const todos = S.todos || [];
   const pendientes = todos.filter(t => !t.done);
@@ -3188,16 +3286,19 @@ function renderTodos() {
     </div>`;
     return;
   }
-  cont.innerHTML = todos.map(t => `
-    <div class="todo-note-row ${t.done ? 'is-complete' : ''}" data-todo-row="${t.id}">
+  cont.innerHTML = todos.map(t => {
+    const linked=todoLifeActivity(t.id);
+    const label=t.done?(linked?'Completed in Life':'Reopen field note'):linked?'Edit Life schedule':'Schedule in Life';
+    return `
+    <div class="todo-note-row ${t.done ? 'is-complete' : ''} ${linked&&!t.done?'is-scheduled':''}" data-todo-row="${t.id}">
       <button class="todo-check" data-id="${t.id}" type="button"
         aria-pressed="${t.done ? 'true' : 'false'}"
-        title="${t.done ? 'Reopen field note' : 'Complete field note'}">
-        <span>${t.done ? '✓' : ''}</span>
+        aria-label="${label}" title="${label}">
+        <span>${t.done ? '✓' : linked?hunterInternalIcon('calendar-days'):''}</span>
       </button>
-      <span class="todo-note-text">${esc(t.texto)}</span>
+      <div class="todo-note-content"><span class="todo-note-text">${esc(t.texto)}</span>${linked&&!t.done?`<small class="todo-life-status">Life · ${linked.day<hoyLocal()?'Pending since ':''}${esc(linked.day)}${linked.time?' · '+esc(linked.time):''}</small>`:''}</div>
       <button class="todo-remove" data-todo="${t.id}" type="button" title="Delete field note">✕</button>
-    </div>`).join('');
+    </div>`;}).join('');
 }
 document.getElementById('todoNew')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -3236,6 +3337,10 @@ document.addEventListener('click', async (e) => {
   const tchk = e.target.closest('.todo-check');
   if (tchk) {
     await withBusy(tchk, async () => {
+      const note=(S.todos||[]).find(t=>Number(t.id)===Number(tchk.dataset.id));
+      if(!note)return;
+      if(!note.done||todoLifeActivity(note.id)){await scheduleTodoLife(note);return;}
+      // Legacy completed notes retain their old reopen action.
       await api('/api/todo/toggle', { body: { id: +tchk.dataset.id } });
       await load();
     });
@@ -3247,7 +3352,7 @@ document.addEventListener('click', async (e) => {
     const ok = await modal({
       icon: '🗑️',
       title: 'Delete field note?',
-      text: `<b>${esc(item?.texto || 'This note')}</b> will be removed from today’s notebook.`,
+      text: `<b>${esc(item?.texto || 'This note')}</b> will be removed from today’s notebook.${item&&!item.done&&todoLifeActivity(item.id)?' Its pending Life activity will also be canceled.':''}`,
       okText: 'Delete note',
       cancelText: 'Keep it'
     });
@@ -7463,7 +7568,7 @@ function expectedRecoveryMissions(scanDays=7) {
     const plan=actividadesDelDia(wd,shiftKey,iso);
     if(plan.rest) continue;
     const acts=(plan.acts||[]).filter(a=>!hiddenWeek.has(`${wd}|${a.key}`)&&!hiddenDay.has(`${iso}|${a.key}`));
-    const extras=(S.routine_extra||[]).filter(x=>{const effective=String(x.effective_from||'').slice(0,10);if(effective&&iso<effective)return false;let days=[];try{days=JSON.parse(x.weekdays_json||'[]')}catch(e){}return (x.day&&x.day===iso)||(!x.day&&(x.weekday===-1||(x.weekday===-2&&wd<=4)||x.weekday===wd||(x.weekday===-3&&days.includes(wd))));});
+    const extras=(S.routine_extra||[]).filter(x=>{if(x.todo_id)return false;const effective=String(x.effective_from||'').slice(0,10);if(effective&&iso<effective)return false;let days=[];try{days=JSON.parse(x.weekdays_json||'[]')}catch(e){}return (x.day&&x.day===iso)||(!x.day&&(x.weekday===-1||(x.weekday===-2&&wd<=4)||x.weekday===wd||(x.weekday===-3&&days.includes(wd))));});
     extras.forEach(x=>acts.push({key:'extra_'+x.id,title:x.title||'Extra activity'}));
     const seen=new Set();
     for(const act of acts){
@@ -7616,7 +7721,7 @@ function renderAppointments() {
   if (!box) return;
   const hoy = hoyLocal();
   const items = (S.routine_extra || [])
-    .filter(a => a.scheduled && a.day && a.day >= hoy)
+    .filter(a => a.day && ((a.scheduled && a.day >= hoy) || (a.todo_id && a.day > hoy && !(S.rdone||[]).some(x=>x.endsWith('|extra_'+a.id)))))
     .sort((a, b) => a.day.localeCompare(b.day) || (a.time || '').localeCompare(b.time || ''));
   if (!items.length) { box.innerHTML = ''; return; }
   const [hy, hm, hd] = hoy.split('-').map(Number);
@@ -8216,7 +8321,7 @@ Object.assign(HUNTER_INTERNAL_ICON_PATHS,{
 const STUDIO_ICONS=['calendar-days','book-open','dumbbell','code','clock','target','heart-pulse','moon','droplets','briefcase-business','music','globe','sparkles','clipboard-list','graduation-cap','laptop','languages','terminal','monitor-code','notebook-pen','headphones','messages-square','mic','database','brain','library','coffee','footprints','utensils','house','bed-double','shield-check','chart-line','bot'].filter(x=>HUNTER_INTERNAL_ICON_PATHS[x]);
 const STUDIO_ICON_LABELS={'graduation-cap':'Study','laptop':'Laptop','languages':'English / languages','code':'Programming','terminal':'Terminal','monitor-code':'Software development','notebook-pen':'Notes / writing','headphones':'Listening','messages-square':'Conversation','mic':'Speaking','database':'Database'};
 function studioIconLabel(key){return key?(STUDIO_ICON_LABELS[key]||key.replace(/-/g,' ')):'Default icon';}
-function studioDefaultIcon(a){return a.key==='ingles'?'book-open':HUNTER_ACTIVITY_ICONS[a.title]||'calendar-days';}
+function studioDefaultIcon(a){return a.todoId?'clipboard-list':a.key==='ingles'?'book-open':HUNTER_ACTIVITY_ICONS[a.title]||'calendar-days';}
 function studioIconPicker(a,m){
   const selected=STUDIO_ICONS.includes(m.icon)?m.icon:'';
   const preview=hunterInternalIcon(selected||studioDefaultIcon(a));
@@ -8227,7 +8332,7 @@ function studioIconPicker(a,m){
 function studioRecurringIcon(key){
   if(key.startsWith('extra_')){
     const extra=(S.routine_extra||[]).find(x=>String(x.id)===key.slice(6));
-    return !!extra&&!extra.day;
+    return !!extra&&(!extra.day||!!extra.todo_id);
   }
   return !key.startsWith('recovery_');
 }
@@ -8255,8 +8360,8 @@ function studioSetIcon(o,iso,key,icon){
 }
 function studioTime(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?`${m[1].padStart(2,'0')}:${m[2]}`:'';}
 function studioEditable(a,rest){return !rest&&!a.work&&!a.recoveryId&&a.key!=='dormir';}
-function studioTitle(a,meta){return STUDIO_ICONS.includes(meta.icon)?hunterInternalIcon(meta.icon)+' '+esc(a.title):hunterActivityTitle(a.title);}
-function studioSafeTitle(a,meta){const icon=STUDIO_ICONS.includes(meta.icon)?meta.icon:(a.key==='ingles'?'book-open':HUNTER_ACTIVITY_ICONS[a.title]||'calendar-days');return hunterInternalIcon(icon)+' '+esc(String(a.title||a.key).replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,''));}
+function studioTitle(a,meta){return STUDIO_ICONS.includes(meta.icon)?hunterInternalIcon(meta.icon)+' '+esc(a.title):a.todoId?hunterInternalIcon('clipboard-list')+' '+esc(a.title):hunterActivityTitle(a.title);}
+function studioSafeTitle(a,meta){const icon=STUDIO_ICONS.includes(meta.icon)?meta.icon:studioDefaultIcon(a);return hunterInternalIcon(icon)+' '+esc(String(a.title||a.key).replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,''));}
 function studioCategory(a){return a.work?'Work':a.key==='ingles'||a.key==='estudio'||a.key==='proyecto'?'Learning':a.key==='gym'||a.key==='ejercicio'?'Training':a.key==='dormir'?'Rest':'Personal';}
 function studioSet(o,iso,key,meta,time){
   if(iso<hoyLocal())return;
@@ -8426,14 +8531,15 @@ function lifeRoutinePlan(iso,wd,overrides=null){
   // extras: por fecha exacta (day == iso), por weekday, o globales (weekday -1 y sin day)
   // Las Mon-Fri (-2) NO aparecen en día de descanso (respeta tu descanso).
   const esDescanso = (shiftKey === 'descanso');
-  const extras = (S.routine_extra || []).filter(x =>
+  const extras = (S.routine_extra || []).filter(x => x.todo_id?todoLifeVisible(x,iso):
     (x.day && x.day === iso) ||
     (!x.day && (x.weekday === -1 ||
                 (x.weekday === -2 && wd <= 4 && !esDescanso) ||
                 (x.weekday === -3 && (()=>{try{return JSON.parse(x.weekdays_json||'[]').includes(wd)}catch(e){return false}})()) ||
                 x.weekday === wd)));
   for (const x of extras) {
-    lista.push({ t: x.time || '—', title: x.title, d: x.descr || '', key: 'extra_' + x.id, extraId: x.id });
+    const note=x.todo_id?{todoId:x.todo_id,todoDay:x.day}:{};
+    lista.push({ t: x.time || '—', title: x.title, d: x.todo_id?esc(x.descr||''):x.descr||'', key: 'extra_' + x.id, extraId: x.id, ...note });
   }
   const [yy, mm, dd] = iso.split('-').map(Number);
   // Periodic chores are independent of daily habits and Recovery.
@@ -8495,14 +8601,14 @@ function renderRoutineDay() {
   html += lista.map(a => {
     const isDone = done.has(`${iso}|${a.key}`);
     // botón borrar: las extra se borran de la BD; las principales se ocultan para ese día
-    const delBtn = a.recoveryId
+    const delBtn = a.todoId&&isDone?'':a.recoveryId
       ? `<button class="hide-main" data-recovery-unschedule="${a.recoveryId}" title="Remove from today">✕</button>`
       : a.extraId
         ? `<button class="del-x" data-type="routine_extra" data-id="${a.extraId}" title="Remove">✕</button>`
         : `<button class="hide-main" data-wd="${wd}" data-day="${iso}" data-key="${a.key}" title="Remove / replace">✕</button>`;
     return `<div class="routine-block ${a.work ? 'work' : ''} ${a.optional ? 'optional-activity' : ''} ${a.recoveryId ? 'recovery-mission' : ''} ${isDone ? 'done' : ''}">
       <span class="rb-time">${a.t}</span>
-      <div class="rb-body"><div class="rb-title">${studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${a.periodicKey?`<button type="button" class="life-chore-frequency-btn" data-life-chore-frequency="${a.periodicKey}" title="Edit reminder frequency" aria-label="Edit reminder frequency" style="display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;min-width:25px;min-height:25px;padding:3px;border:0;background:transparent;color:var(--muted,#aab3bf);cursor:pointer;vertical-align:middle;box-sizing:border-box">${hunterInternalIcon('calendar-days')}</button>`:''} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
+      <div class="rb-body"><div class="rb-title">${studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.todoId&&!isDone?` <span class="life-todo-tag">${iso>a.todoDay?'Pending since '+esc(a.todoDay):'To-do'}</span>`:''}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${a.periodicKey?`<button type="button" class="life-chore-frequency-btn" data-life-chore-frequency="${a.periodicKey}" title="Edit reminder frequency" aria-label="Edit reminder frequency" style="display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;min-width:25px;min-height:25px;padding:3px;border:0;background:transparent;color:var(--muted,#aab3bf);cursor:pointer;vertical-align:middle;box-sizing:border-box">${hunterInternalIcon('calendar-days')}</button>`:''} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
       <button class="rb-check ${isDone ? 'on' : ''}" data-day="${iso}" data-act="${a.recoveryId ? a.sourceAct : a.key}" ${a.recoveryId ? `data-recovery-complete="${a.recoveryId}" data-recovery-original="${a.recoveryOriginal}"` : ''}>${isDone ? '✓' : ''}</button>
     </div>`;
   }).join('');
@@ -8794,6 +8900,11 @@ document.addEventListener('click', async (e) => {
   const extraEdit=e.target.closest('[data-life-extra-edit]');
   if(extraEdit){
     const ex=(S.routine_extra||[]).find(x=>Number(x.id)===Number(extraEdit.dataset.lifeExtraEdit)); if(!ex)return;
+    if(ex.todo_id){
+      const note=(S.todos||[]).find(t=>Number(t.id)===Number(ex.todo_id));
+      if(note&&!note.done){await scheduleTodoLife(note);return;}
+      toast('Completed activity history is protected.');return;
+    }
     const habitOpts=[{v:'',t:'— Free (no habit)'}].concat((S.habits||[]).map(h=>({v:h.name,t:'🔥 '+h.name})));
     const r=await modal({icon:'✎',title:'Edit custom activity',text:'Rename it, change its note, time or linked Habit. Its original schedule is preserved.',fields:[
       {type:'text',label:'Time',value:ex.time||''},
@@ -8959,6 +9070,8 @@ document.addEventListener('click', async (e) => {
   const missionDay = recovery?.original_day || day;
   const missionWd = weekdayFromISO(missionDay);
   const marcando = recovery ? true : !c.classList.contains('on');
+  const linkedTodo=act?.startsWith('extra_')&&(S.routine_extra||[]).find(x=>Number(x.id)===Number(act.slice(6))&&x.todo_id);
+  if(linkedTodo&&day>hoyLocal()){toast('Complete this activity on the actual day.','warn');return;}
 
   if (marcando) {
     if(act==='gymtrainercheck') { const saved=await openGymWeeklyCheckin(); if(!saved)return; }
@@ -9040,7 +9153,7 @@ document.addEventListener('click', async (e) => {
       await load();
       return;
     }
-    await api('/api/routine', { body: { day, activity: act } });
+    await api('/api/routine', { body: { day, activity: act, ...(linkedTodo?{done:true}:{}) } });
     if (act !== 'estudio' && act !== 'leer') toast('✓ Done! One more step toward your goals.');
     // marcar el hábito sinónimo en Habits
     await sincronizarHabito(act, day, true);
@@ -9050,7 +9163,7 @@ document.addEventListener('click', async (e) => {
       text: "Didn't get to do this? That's okay, life happens. You can note why.",
       fields: [{ type: 'text', placeholder: 'e.g. doctor appointment, plans... (optional)' }], okText: 'Uncheck' });
     if (why === null) return;
-    await api('/api/routine', { body: { day, activity: act, note: why[0] || '' } });
+    await api('/api/routine', { body: { day, activity: act, note: why[0] || '', ...(linkedTodo?{done:false}:{}) } });
     // al desmarcar inglés, borra los pasos guardados para que la próxima vez empiece de cero
     if (act === 'ingles') {
       for (const x of (S.rdone || []).filter(s => s.startsWith(`${day}|ingles#`))) {
@@ -9060,7 +9173,9 @@ document.addEventListener('click', async (e) => {
     // al desmarcar, revisar si el hábito sinónimo debe desmarcarse
     await sincronizarHabito(act, day, false);
   }
-  load();
+  await load();
+  } catch(err) {
+    toast(err.message||'Could not update activity. Please refresh Life.','err');
   } finally {
     _routineBusy = false;
   }
@@ -10164,7 +10279,8 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('.del-x');
   if (!b || !b.dataset.type) return;   // ignora botones .del-x propios de otros módulos (ej. historial gym)
   e.stopPropagation();
-  if (!await confirmModal('Confirm deletion', DEL_MSG[b.dataset.type])) return;
+  const linked=b.dataset.type==='routine_extra'&&(S.routine_extra||[]).find(x=>Number(x.id)===Number(b.dataset.id)&&x.todo_id);
+  if (!await confirmModal(linked?'Return to To-do?':'Confirm deletion', linked?'The pending activity will be removed from Life. Your field note stays in To-do.':DEL_MSG[b.dataset.type])) return;
   try {
     await api(`/api/${b.dataset.type}/${b.dataset.id}`, { method: 'DELETE' });
     toast('✓ Deleted successfully');

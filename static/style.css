@@ -5251,3 +5251,257 @@ body.hunter-profile-open {
     grid-column:1/-1;
   }
 }
+
+/* V227 Language Hunter: shared primary, secondary and compact actions.
+   Scope to Language Hunter; never change the global modal/button behavior. */
+:is(.language-mission-card,.language-notebook-card,.language-history-card) {
+  box-sizing:border-box;
+  min-width:0;
+  max-width:calc(100vw - 24px);
+  max-height:min(88vh,820px);
+  max-height:min(88dvh,820px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+:is(.language-mission-card,.language-notebook-card,.language-history-card) .language-mission-top {
+  position:sticky;
+  top:0;
+  z-index:2;
+  align-items:center;
+  background:#151a29;
+  gap:10px;
+}
+:is(.language-mission-card,.language-notebook-card,.language-history-card) .language-mission-top > div {
+  min-width:0;
+}
+:is(.language-mission-card,.language-notebook-card,.language-history-card) .language-mission-top h3 {
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+:is(.language-mission-card,.language-notebook-card,.language-history-card) .language-mission-close,
+.language-mission-card .language-source-strip > button,
+.language-mission-card .language-notebook-toolbar > button,
+.language-mission-card .language-mission-actions > button,
+.language-notebook-card .language-note-actions > button,
+.language-notebook-card .language-notebook-footer > button,
+.eng-actions > button,
+.eng-test-compact > button {
+  -webkit-appearance:none;
+  appearance:none;
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:44px;
+  max-width:100%;
+  margin:0;
+  padding:8px 12px;
+  gap:6px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:rgba(255,255,255,.035);
+  color:var(--txt);
+  font-family:inherit;
+  font-size:.82rem;
+  font-weight:700;
+  line-height:1.2;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+  transform:none;
+}
+:is(.language-mission-card,.language-notebook-card,.language-history-card) .language-mission-close,
+.language-notebook-card .language-note-actions > [data-note-delete] {
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+  padding:0;
+  font-size:1rem;
+}
+.language-mission-card .language-mission-actions > .language-complete,
+.eng-test-compact > .btn-gold {
+  border-color:transparent;
+  background:linear-gradient(135deg,var(--gold),#d99a1f);
+  color:#221a06;
+  font-size:.88rem;
+  font-weight:800;
+  padding:10px 16px;
+}
+.language-mission-card .language-mission-actions > .language-complete:disabled,
+.language-mission-card .language-notebook-toolbar > button:disabled {
+  opacity:.55;
+  filter:none;
+  cursor:not-allowed;
+  transform:none;
+}
+:is(.language-mission-card,.language-notebook-card,.language-history-card) button:focus-visible,
+.eng-actions > button:focus-visible,
+.eng-test-compact > button:focus-visible {
+  outline:2px solid var(--txt);
+  outline-offset:2px;
+}
+.language-mission-card .language-notebook-toolbar > button:not(:disabled):hover,
+.language-mission-card .language-source-strip > button:hover,
+.language-mission-card .language-mission-actions > .btn-ghost:hover,
+.language-notebook-card .language-note-actions > button:hover,
+.language-notebook-card .language-notebook-footer > button:hover {
+  border-color:rgba(255,255,255,.25);
+  background:rgba(255,255,255,.065);
+  color:var(--txt);
+  transform:none;
+}
+.language-mission-card .language-source-strip {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(120px,auto);
+  align-items:center;
+  gap:10px;
+}
+.language-mission-card .language-source-strip > button {
+  width:100%;
+}
+.language-mission-card .language-notebook-toolbar {
+  display:grid;
+  grid-template-columns:none;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  align-items:stretch;
+  gap:8px;
+}
+.language-mission-card .language-notebook-toolbar > button {
+  width:100%;
+  min-height:44px;
+  flex-wrap:wrap;
+  padding:8px 6px;
+  word-break:normal;
+}
+.language-mission-card .language-notebook-toolbar > button > b,
+.language-mission-card .language-notebook-toolbar > button > svg {
+  flex-shrink:0;
+}
+.language-mission-card .language-mission-steps {
+  margin-top:12px;
+}
+.language-mission-card .language-mission-actions {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  gap:8px;
+}
+.language-mission-card .language-mission-actions > button {
+  width:100%;
+}
+.language-mission-card .language-mission-actions > .language-complete {
+  grid-column:1/-1;
+}
+.language-mission-card .language-save-note {
+  line-height:1.4;
+}
+.language-notebook-card .language-note-actions {
+  align-items:stretch;
+}
+.language-notebook-card .language-note-actions > [data-note-delete] {
+  color:var(--hp);
+}
+.eng-actions > button {
+  flex:1 1 140px;
+}
+.eng-test-compact > .btn-gold {
+  width:100%;
+}
+@media(max-width:600px) {
+  :is(.language-mission-card,.language-notebook-card,.language-history-card) {
+    width:calc(100vw - 24px);
+    max-height:92vh;
+    max-height:min(92dvh,calc(100dvh - 24px));
+  }
+  .language-mission-card .language-source-strip {
+    grid-template-columns:minmax(0,1fr);
+    align-items:stretch;
+  }
+  .language-mission-card .language-mission-actions {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .language-notebook-card .language-note-actions {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 44px;
+  }
+}
+@media(max-width:420px) {
+  .language-mission-card .language-notebook-toolbar > button {
+    font-size:.75rem;
+    gap:4px;
+    padding-inline:4px;
+  }
+}
+
+/* V227 · Modal scroll isolation: only the current dialog can consume scroll. */
+html.life-modal-scroll-locked {
+  scrollbar-gutter:stable;
+  overflow:hidden !important;
+  overscroll-behavior:none;
+}
+html.life-modal-scroll-locked body {
+  position:fixed !important;
+  top:var(--life-modal-lock-top,0px) !important;
+  left:0; right:0;
+  width:100%;
+  overflow:hidden !important;
+  overscroll-behavior:none;
+}
+.modal-back,
+.modal-back .modal-card,
+.modal-back .doc-body,
+#todoPanel.as-modal,
+#shoppingPanel.as-modal,
+.wish-feature-backdrop,
+.wish-feature-modal,
+.wish-feature-body,
+.pirate-awakening {
+  overscroll-behavior:contain;
+}
+#todoPanel.as-modal,#shoppingPanel.as-modal { max-height:86vh; max-height:86dvh; }
+.todo-note-content { min-width:0; display:grid; gap:3px; }
+.todo-life-status { color:var(--mut); font-size:.7rem; line-height:1.2; overflow-wrap:anywhere; }
+.todo-note-row.is-scheduled .todo-check {
+  color:var(--txt);
+  border-radius:8px;
+  background:rgba(255,255,255,.045);
+  border-color:var(--line);
+}
+.todo-note-row.is-scheduled .todo-check .hunter-inline-icon { width:15px; height:15px; }
+.life-todo-tag { color:var(--mut); font-size:.68rem; font-weight:600; }
+.todo-life-schedule-card input[type=date],
+.todo-life-schedule-card input[type=time],
+.todo-life-schedule-card select {
+  box-sizing:border-box;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-inline-size:0;
+  min-height:44px;
+  height:44px;
+  -webkit-appearance:none;
+  appearance:none;
+  padding:10px 10px;
+  color-scheme:dark;
+  font-size:16px;
+}
+.todo-life-schedule-card input[type=date]::-webkit-date-and-time-value,
+.todo-life-schedule-card input[type=time]::-webkit-date-and-time-value {
+  min-width:0;
+  margin:0;
+  line-height:22px;
+  text-align:center;
+}
+.todo-life-schedule-card select {
+  padding:0 28px 0 10px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--txt) 50%),linear-gradient(135deg,var(--txt) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%;
+  background-size:5px 5px;
+  background-repeat:no-repeat;
+}
+
+@media(max-width:600px){.todo-life-schedule-card input{font-size:16px;}}
