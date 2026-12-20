@@ -124,6 +124,60 @@ class GiftBackendTests(unittest.TestCase):
         self.assertTrue(self.call('ack',event=eid,year=2027,stage='buy',day=self.today,done=False)['ok'])
         self.assertEqual(self.record(eid)['status'],'searching')
         self.assertEqual(self.call('ack',event=eid,year=2027,stage='occasion',day=self.today,done=True)[1],400)
+    def test_christmas_exact_dates_independent_checks_and_purchase_undo(self):
+        self.today='2026-11-01'
+        eid=self.person()+'_christmas'
+        ack=lambda stage,done=True:self.call('ack',event=eid,year=2026,stage=stage,day=self.today,done=done)
+        for day,stage in [('2026-11-05','christmas_1105'),('2026-11-20','christmas_1120'),('2026-11-30','christmas_1130')]:
+            self.today=day
+            self.assertTrue(ack(stage)['ok'])
+        old=self.record(eid,2026)['acks'].copy()
+        self.assertEqual(len(old),3)
+        self.today='2026-12-06'
+        self.assertEqual(ack('christmas_1205')[1],400)
+        self.today='2026-12-10'
+        self.assertTrue(ack('christmas_1210')['ok'])
+        self.assertEqual(self.record(eid,2026)['status'],'purchased')
+        self.assertTrue(ack('christmas_1210',False)['ok'])
+        self.assertEqual(self.record(eid,2026)['status'],'searching')
+        self.assertEqual(self.record(eid,2026)['acks'],old)
+        self.today='2026-12-20'
+        self.assertTrue(ack('christmas_1220')['ok'])
+        self.today='2026-12-25'
+        self.assertEqual(ack('christmas_1225')[1],400)
+        self.assertEqual(self.doc()['events'][eid]['md'],'12-24')
+        self.today='2026-12-26'
+        self.assertEqual(ack('christmas_1225')[1],400)
+        self.today='2027-11-05'
+        self.assertTrue(self.call('ack',event=eid,year=2027,stage='christmas_1105',day=self.today,done=True)['ok'])
+        self.assertEqual(self.record(eid,2026)['status'],'purchased')
+        self.assertEqual(self.record(eid,2027)['status'],'searching')
+
+    def test_christmas_current_saved_date_and_history_unchanged(self):
+        eid=self.person()+'_christmas'
+        self.plan(eid,2026,md='12-24',idea='Existing gift',budget=20000)
+        before=self.record(eid,2026).copy()
+        self.today='2026-12-24'
+        self.assertEqual(self.call('ack',event=eid,year=2026,stage='christmas_1225',day=self.today,done=True)[1],400)
+        self.assertEqual(self.record(eid,2026),before)
+        self.today='2026-12-25'
+        self.assertTrue(self.call('ack',event=eid,year=2026,stage='christmas_1225',day=self.today,done=True)['ok'])
+        record=self.record(eid,2026)
+        self.assertEqual(record['idea'],'Existing gift')
+        self.assertEqual(record['budget'],20000)
+        self.assertEqual(record['date'],'2026-12-24')
+        self.assertEqual(record['status'],'idea')
+
+    def test_generic_off_day_and_manual_purchased_guards(self):
+        eid=self.person()+'_birthday';self.plan(eid)
+        self.today='2027-01-14'
+        self.assertEqual(self.call('ack',event=eid,year=2027,stage='buy',day=self.today,done=True)[1],400)
+        self.today='2027-01-19'
+        self.plan(eid,status='purchased')
+        self.assertEqual(self.call('ack',event=eid,year=2027,stage='final',day=self.today,done=True)[1],400)
+        self.today='2027-01-20'
+        self.assertTrue(self.call('ack',event=eid,year=2027,stage='occasion',day=self.today,done=True)['ok'])
+        self.assertEqual(self.record(eid)['status'],'purchased')
     def test_invalid_values_and_rollback(self):
         eid=self.person()+'_birthday'
         rev=self.doc()['revision']
@@ -159,10 +213,10 @@ assert.equal(rows('2026-12-20').length,0);
 assert.equal(rows('2026-12-21')[0].gift.stage,'ideas');
 assert.equal(rows('2027-01-05')[0].gift.stage,'review');
 assert.equal(rows('2027-01-13')[0].gift.stage,'buy');
-assert.equal(rows('2027-01-14')[0].gift.stage,'buy');
+assert.equal(rows('2027-01-14').length,0);
 assert.equal(rows('2027-01-19')[0].gift.stage,'final');
 assert.equal(rows('2027-01-20')[0].gift.stage,'occasion');
-assert.equal(rows('2027-01-21')[0].gift.stage,'buy');
+assert.equal(rows('2027-01-21').length,0);
 doc.records['p_birthday:2027']={status:'purchased',acks:{buy:'2027-01-13'}};
 assert.equal(rows('2027-01-13')[0].gift.done,true);
 assert.equal(rows('2027-01-14').length,0);
@@ -174,6 +228,32 @@ assert.equal(giftAnnualDate('02-29',2027),'2027-02-28');
 assert.equal(giftAnnualDate('02-29',2028),'2028-02-29');
 assert(!giftValidMD('02-30'));
 doc.people.p.archived=true;assert.equal(rows('2027-01-13').length,0);
+const x={id:'p_christmas',person:'p',type:'christmas',label:'Christmas',md:'12-24',created:'2026-11-01',reminders:[30,15,7,1]};
+const xd={people:{p:{id:'p',name:'Friend'}},events:{p_christmas:x},records:{}};
+const xr=d=>giftLifeRows(d,xd,d);
+const scheduled=['11-05','11-20','11-30','12-05','12-10','12-20','12-25'];
+for(let n=Date.parse('2026-11-01');n<=Date.parse('2027-01-31');n+=86400000){
+  const d=new Date(n).toISOString().slice(0,10);
+  assert.equal(xr(d).length,d.startsWith('2026')&&scheduled.includes(d.slice(5))?1:0,d);
+}
+assert.equal(xr('2026-12-20')[0].gift.stage,'christmas_1220');
+assert.equal(xr('2026-12-25')[0].gift.stage,'christmas_1225');
+assert.equal(xr('2026-12-24').length,0);
+xd.records['p_christmas:2026']={status:'searching',acks:{christmas_1120:'2026-11-20'}};
+assert.equal(xr('2026-11-20')[0].gift.done,true);
+assert.equal(xr('2026-11-30')[0].gift.done,false);
+xd.records['p_christmas:2026'].status='purchased';
+assert.equal(xr('2026-12-20').length,0);
+assert.equal(xr('2026-12-25').length,0);
+assert.equal(xr('2027-11-05')[0].gift.year,2027);
+xd.records['p_christmas:2026'].status='delivered';
+assert.equal(xr('2026-12-10').length,0);
+xd.records['p_christmas:2026'].status='skipped';
+assert.equal(xr('2026-12-25').length,0);
+xd.records['p_christmas:2026'].status='searching';
+assert.equal(xr('2027-01-01').length,0);
+assert.equal(giftOccurrences(xd,'2027-01-01').length,2,'Gift Planner list remains as before');
+
 `,c);
 """
         r=subprocess.run(['node','-e',js,str(ROOT/'static/app.js')],capture_output=True,text=True,timeout=15)

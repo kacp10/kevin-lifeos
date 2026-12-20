@@ -5999,6 +5999,40 @@ def english_assessment_add():
 GIFT_KEY = 'gift_planner_v227'
 GIFT_STATUSES = ('idea', 'searching', 'purchased', 'delivered', 'skipped')
 GIFT_STAGES = ('ideas', 'review', 'buy', 'final', 'occasion')
+# Independent keys so checking Nov 20 does not suppress Nov 30.
+GIFT_CHRISTMAS_SCHEDULE = {
+    'christmas_1105': ('11-05', 'ideas'),
+    'christmas_1120': ('11-20', 'review'),
+    'christmas_1130': ('11-30', 'review'),
+    'christmas_1205': ('12-05', 'buy'),
+    'christmas_1210': ('12-10', 'buy'),
+    'christmas_1220': ('12-20', 'final'),
+    'christmas_1225': ('12-25', 'occasion'),
+}
+
+
+def gift_stage_kind(stage):
+    return GIFT_CHRISTMAS_SCHEDULE.get(stage, ('', stage))[1]
+
+
+def gift_forget_purchase_checks(r):
+    for stage in list(r.get('acks', {})):
+        if gift_stage_kind(stage) in ('buy', 'final'):
+            r['acks'].pop(stage, None)
+
+
+def gift_reminder_day(ev, year, stage):
+    # Christmas Life reminders use Dec 25 but do not change the stored occasion date.
+    if ev['type'] == 'christmas':
+        entry = GIFT_CHRISTMAS_SCHEDULE.get(stage)
+        return gift_year_date(entry[0], year) if entry else None
+    if stage not in GIFT_STAGES:
+        return None
+    event_date = gift_year_date(ev['md'], year)
+    if stage == 'occasion':
+        return event_date
+    return (date.fromisoformat(event_date) - timedelta(days=ev['reminders'][GIFT_STAGES.index(stage)])).isoformat()
+
 
 
 def gift_empty():
@@ -6092,8 +6126,7 @@ def gift_shopping_update(con, iid, mode, purchased='', cost=0):
                 r['status'] = 'searching'
             r.pop('purchased_at', None)
             r.pop('actual_cost', None)
-            for stage in ('buy','final'):
-                r['acks'].pop(stage, None)
+            gift_forget_purchase_checks(r)
         elif mode == 'delete':
             r['shopping_id'] = None
         changed = True
@@ -6187,34 +6220,36 @@ def gift_mutation():
                         if r['date'] >= today:
                             r.update(date=gift_year_date(md,year),name=people[ev['person']]['name'],label=label)
                         if r['status'] in ('purchased','delivered','skipped') and status in ('idea','searching'):
-                            for stage in ('buy','final'):
-                                r['acks'].pop(stage,None)
+                            gift_forget_purchase_checks(r)
                         r.update(budget=budget,idea=idea,url=url,status=status)
                     elif action == 'ack':
                         stage, day, done = j.get('stage'), j.get('day'), j.get('done')
-                        if stage not in GIFT_STAGES or day != today or type(done) is not bool:
+                        if not isinstance(stage, str) or day != today or type(done) is not bool:
                             raise ValueError('Complete the reminder on the actual day')
-                        event_date = gift_year_date(ev['md'],year)
-                        if event_date < ev['created']:
+                        event_date = gift_year_date('12-25' if ev['type']=='christmas' else ev['md'], year)
+                        if event_date < ev['created'] or day < ev['created']:
                             raise ValueError('This occurrence predates the event')
-                        if stage == 'occasion':
-                            if day != event_date:
-                                raise ValueError('The occasion is not today')
-                        elif day < (date.fromisoformat(event_date)-timedelta(days=ev['reminders'][GIFT_STAGES.index(stage)])).isoformat():
-                            raise ValueError('This reminder is not due yet')
+                        if gift_reminder_day(ev,year,stage) != day:
+                            raise ValueError('This reminder is not scheduled for today')
+                        kind = gift_stage_kind(stage)
                         r = gift_record(doc,ev,year)
                         if done:
-                            if stage in ('buy','final') and r['status'] not in ('delivered','skipped'):
+                            finished = r['status'] in ('purchased','delivered','skipped')
+                            # Christmas stops entirely when the gift is bought. Other occasions
+                            # still retain the celebration-day notice after purchase.
+                            if finished and (ev['type']=='christmas' or kind!='occasion' or r['status']=='skipped') and r['acks'].get(stage)!=day:
+                                raise ValueError('This gift no longer needs this reminder')
+                            if kind in ('buy','final') and r['status'] not in ('delivered','skipped'):
                                 if r.get('shopping_id') and not r.get('purchased_at') and con.execute(
                                     "SELECT id FROM shopping WHERE id=? AND (bought_at IS NULL OR bought_at='')", (r['shopping_id'],)).fetchone():
                                     raise ValueError('Complete the linked Shopping item first to keep the purchase synchronized')
                                 r['status'] = 'purchased'
-                            elif stage in ('ideas','review') and r['status']=='idea':
+                            elif kind in ('ideas','review') and r['status']=='idea':
                                 r['status'] = 'searching'
                             r['acks'][stage] = day
                         elif r['acks'].get(stage)==day:
                             r['acks'].pop(stage,None)
-                            if stage in ('buy','final') and r['status']=='purchased' and not r.get('purchased_at') and not any(s in r['acks'] for s in ('buy','final')):
+                            if kind in ('buy','final') and r['status']=='purchased' and not r.get('purchased_at') and not any(gift_stage_kind(k) in ('buy','final') for k in r['acks']):
                                 r['status']='searching'
                     elif action == 'shopping':
                         r = gift_record(doc,ev,year)

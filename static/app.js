@@ -8539,6 +8539,17 @@ HUNTER_ACTIVITY_ICONS['Clean bedroom']='bed-double';
 const GIFT_PROFILE_KEY='gift_planner_v227';
 const GIFT_STATUS_LABELS={idea:'Idea',searching:'Searching',purchased:'Purchased',delivered:'Delivered',skipped:'Skipped'};
 const GIFT_REMINDER_STAGES=['ideas','review','buy','final'];
+// Match the server schedule. Unique dates give each Christmas reminder its own check.
+const GIFT_CHRISTMAS_SCHEDULE={
+  '11-05':['christmas_1105','ideas','Find Christmas gift ideas'],
+  '11-20':['christmas_1120','review','Review Christmas gift options'],
+  '11-30':['christmas_1130','review','Review Christmas gift options'],
+  '12-05':['christmas_1205','buy','Buy Christmas gift'],
+  '12-10':['christmas_1210','buy','Buy Christmas gift'],
+  '12-20':['christmas_1220','final','Final Christmas gift reminder'],
+  '12-25':['christmas_1225','occasion','Christmas']
+};
+function giftStageKind(stage){return Object.values(GIFT_CHRISTMAS_SCHEDULE).find(x=>x[0]===stage)?.[1]||stage;}
 function giftData(){
   try{
     const d=JSON.parse(S.profile?.[GIFT_PROFILE_KEY]||'null');
@@ -8579,27 +8590,34 @@ function giftLifeRows(iso,doc=giftData(),today=null){
   today=today||hoyLocal();
   if(iso<today)return [];
   const rows=[];
-  for(const o of giftOccurrences(doc,iso)){
-    const {ev,person,date,year,record:r}=o;
-    if(date<ev.created)continue;
+  // Life is a dated projection, not the overdue list displayed inside Gift Planner.
+  for(const ev of Object.values(doc.events)){
+    const person=doc.people[ev.person];
+    if(!person||person.archived||ev.archived||!giftValidMD(ev.md)||iso<ev.created)continue;
+    const christmas=ev.type==='christmas';
+    const date=christmas?iso.slice(0,4)+'-12-25':giftNextDate(ev,iso);
+    const year=Number(date.slice(0,4));
+    const r=giftRecordFor(doc,ev,year);
     const days=giftDayNumber(date)-giftDayNumber(iso);
     const ack=r.acks||{};
-    // Keep a completed check visible on its completion day, even after purchase.
-    let stage=Object.keys(ack).find(k=>ack[k]===iso);
-    if(!stage&&days===0&&r.status!=='skipped'&&!ack.occasion)stage='occasion';
-    if(!stage&&days!==0&&!giftIsFinished(r)){
-      if(days<0)stage='buy';
-      else {
-        const due=GIFT_REMINDER_STAGES.filter((k,i)=>days<=ev.reminders[i]);
-        stage=due.at(-1);
-      }
-      if(stage&&ack[stage])stage=null;
+    let stage,kind,label;
+    if(christmas){
+      const scheduled=GIFT_CHRISTMAS_SCHEDULE[iso.slice(5)];
+      if(!scheduled)continue;
+      [stage,kind,label]=scheduled;
+    }else{
+      stage=days===0?'occasion':GIFT_REMINDER_STAGES.find((k,i)=>days===ev.reminders[i]);
+      if(!stage)continue;
+      kind=stage;
+      label={ideas:'Find gift ideas',review:'Review gift options',buy:'Buy gift',final:'Final reminder',occasion:ev.label}[stage];
     }
-    if(!stage)continue;
-    const labels={ideas:'Find gift ideas',review:'Review gift options',buy:'Buy gift',final:'Buy gift',occasion:ev.label};
-    const note=days<0?'Overdue · '+date:days===0?'Today':date+' · '+days+' day'+(days===1?'':'s')+' left';
-    rows.push({key:'gift_'+ev.id+'_'+year+'_'+stage,t:'Free',title:labels[stage]+' · '+person.name,
-      d:esc(ev.label+' · '+note),gift:{event:ev.id,year,stage,day:iso,done:ack[stage]===iso}});
+    const done=ack[stage]===iso;
+    // Purchased gifts suppress future purchase reminders. Christmas stops altogether,
+    // while birthdays/special dates retain the celebration itself.
+    if(r.status==='skipped'||(!done&&giftIsFinished(r)&&(christmas||kind!=='occasion')))continue;
+    const note=days===0?'Today':date+' · '+days+' day'+(days===1?'':'s')+' left';
+    rows.push({key:'gift_'+ev.id+'_'+year+'_'+stage,t:'Free',title:label+' · '+person.name,
+      d:esc(ev.label+' · '+note),gift:{event:ev.id,year,stage,day:iso,done}});
   }
   return rows;
 }
@@ -8684,8 +8702,8 @@ async function openGiftPlanner(focus=null){
       ${r.url&&/^https?:\/\//i.test(r.url)?`<a class="gift-link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Open saved product ${icon('link')}</a>`:''}
       ${selectField('status','Status',Object.entries(GIFT_STATUS_LABELS).filter(([k])=>locked?['purchased','delivered'].includes(k):!inShopping||!['purchased','delivered'].includes(k)),r.status||'idea')}
       ${inShopping&&!locked?'<small class="gift-preferences">Complete the linked item in Shopping to record the purchase.</small>':''}
-      <div class="gift-reminder-title">${icon('bell')} Reminders · days before</div>
-      <div class="gift-fields">${['Find ideas','Review options','Buy gift','Final reminder'].map((l,i)=>textField('reminder'+i,l,ev.reminders[i],'type="number" min="1" max="365" required')).join('')}</div>
+      ${ev.type==='christmas'?`<div class="gift-reminder-title">${icon('bell')} Life reminders</div><small class="gift-preferences">Nov 5, 20, 30 · Dec 5, 10, 20, 25. Only on these dates while pending.</small>${ev.reminders.map((n,i)=>`<input type="hidden" name="reminder${i}" value="${esc(n)}">`).join('')}`:`<div class="gift-reminder-title">${icon('bell')} Reminders · days before</div>
+      <div class="gift-fields">${['Find ideas','Review options','Buy gift','Final reminder'].map((l,i)=>textField('reminder'+i,l,ev.reminders[i],'type="number" min="1" max="365" required')).join('')}</div>`}
       <button type="submit" class="btn-gold">Save gift plan</button></form>
       <div class="gift-actions"><button type="button" class="btn-ghost" data-gift-action="shopping" ${!r.idea||giftIsFinished(r)||inShopping?'disabled':''}>${icon('shopping-cart')} ${inShopping?'In Shopping':'Add to Shopping'}</button><button type="button" class="btn-ghost" data-gift-action="archive-event">${icon('trash-2')} Archive date</button></div>`;
     }
@@ -8746,7 +8764,7 @@ async function giftCheck(button){
   const {giftEvent:event,giftYear:year,giftStage:stage,day}=button.dataset;
   if(day!==hoyLocal()){toast('Complete this reminder on the actual day.','warn');return;}
   const done=!button.classList.contains('on');
-  if(done&&['buy','final'].includes(stage)){
+  if(done&&['buy','final'].includes(giftStageKind(stage))){
     const r=giftData().records[event+':'+year]||{};
     if(r.shopping_id&&(S.shopping||[]).some(x=>Number(x.id)===Number(r.shopping_id)&&!x.bought_at)){
       toast('Complete the linked gift in Shopping first.','warn');openShoppingModal();return;
