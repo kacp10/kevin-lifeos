@@ -7655,6 +7655,7 @@ async function openPendingMissions(){
 }
 
 function renderLife() {
+  mountGiftButtons();
   const studioButton=document.getElementById("manageLifeActivitiesBtn");if(studioButton)studioButton.innerHTML=hunterInternalIcon("calendar-days")+" Activity Studio";
   const sh = S.shifts || {};
   const pf = S.profile || {};
@@ -8359,7 +8360,7 @@ function studioSetIcon(o,iso,key,icon){
   }
 }
 function studioTime(t){const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/);return m&&+m[1]<24&&+m[2]<60?`${m[1].padStart(2,'0')}:${m[2]}`:'';}
-function studioEditable(a,rest){return !rest&&!a.work&&!a.recoveryId&&a.key!=='dormir';}
+function studioEditable(a,rest){return !rest&&!a.work&&!a.recoveryId&&!a.gift&&a.key!=='dormir';}
 function studioTitle(a,meta){return STUDIO_ICONS.includes(meta.icon)?hunterInternalIcon(meta.icon)+' '+esc(a.title):a.todoId?hunterInternalIcon('clipboard-list')+' '+esc(a.title):hunterActivityTitle(a.title);}
 function studioSafeTitle(a,meta){const icon=STUDIO_ICONS.includes(meta.icon)?meta.icon:studioDefaultIcon(a);return hunterInternalIcon(icon)+' '+esc(String(a.title||a.key).replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,''));}
 function studioCategory(a){return a.work?'Work':a.key==='ingles'||a.key==='estudio'||a.key==='proyecto'?'Learning':a.key==='gym'||a.key==='ejercicio'?'Training':a.key==='dormir'?'Rest':'Personal';}
@@ -8534,6 +8535,229 @@ async function editLifeChoreFrequency(key){
 }
 HUNTER_ACTIVITY_ICONS['Clean bedroom']='bed-double';
 
+// V227 · Gift Planner. The existing profile/state API transports one isolated document.
+const GIFT_PROFILE_KEY='gift_planner_v227';
+const GIFT_STATUS_LABELS={idea:'Idea',searching:'Searching',purchased:'Purchased',delivered:'Delivered',skipped:'Skipped'};
+const GIFT_REMINDER_STAGES=['ideas','review','buy','final'];
+function giftData(){
+  try{
+    const d=JSON.parse(S.profile?.[GIFT_PROFILE_KEY]||'null');
+    if(d&&d.people&&d.events&&d.records)return d;
+  }catch{}
+  return {revision:0,people:{},events:{},records:{}};
+}
+function giftDayNumber(iso){return Date.parse(iso+'T00:00:00Z')/86400000;}
+function giftAnnualDate(md,year){
+  const iso=year+'-'+md,d=new Date(iso+'T00:00:00Z');
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===iso?iso:md==='02-29'?year+'-02-28':'';
+}
+function giftValidMD(md){return /^\d{2}-\d{2}$/.test(md)&&giftAnnualDate(md,2000)==='2000-'+md;}
+function giftRecordFor(doc,ev,year){return doc.records[ev.id+':'+year]||{};}
+function giftIsFinished(r){return ['purchased','delivered','skipped'].includes(r.status);}
+function giftNextDate(ev,iso){
+  let yr=Number(iso.slice(0,4)), date=giftAnnualDate(ev.md,yr);
+  if(date<iso)date=giftAnnualDate(ev.md,++yr);
+  return date;
+}
+function giftOccurrences(doc,iso){
+  const rows=[];
+  for(const ev of Object.values(doc.events)){
+    const person=doc.people[ev.person];
+    if(!person||person.archived||ev.archived||!giftValidMD(ev.md))continue;
+    const next=giftNextDate(ev,iso), year=Number(next.slice(0,4));
+    rows.push({ev,person,date:next,year,record:giftRecordFor(doc,ev,year)});
+    const prev=giftAnnualDate(ev.md,year-1), record=giftRecordFor(doc,ev,year-1);
+    // A missed occurrence stays pending; do not resurrect events that predate creation.
+    if(prev<iso&&prev>=ev.created&&(!giftIsFinished(record)||Object.values(record.acks||{}).includes(iso))){
+      rows.push({ev,person,date:prev,year:year-1,record});
+    }
+  }
+  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.person.name.localeCompare(b.person.name));
+}
+function giftLifeRows(iso,doc=giftData(),today=null){
+  if(!Object.keys(doc.events).length)return [];
+  today=today||hoyLocal();
+  if(iso<today)return [];
+  const rows=[];
+  for(const o of giftOccurrences(doc,iso)){
+    const {ev,person,date,year,record:r}=o;
+    if(date<ev.created)continue;
+    const days=giftDayNumber(date)-giftDayNumber(iso);
+    const ack=r.acks||{};
+    // Keep a completed check visible on its completion day, even after purchase.
+    let stage=Object.keys(ack).find(k=>ack[k]===iso);
+    if(!stage&&days===0&&r.status!=='skipped'&&!ack.occasion)stage='occasion';
+    if(!stage&&days!==0&&!giftIsFinished(r)){
+      if(days<0)stage='buy';
+      else {
+        const due=GIFT_REMINDER_STAGES.filter((k,i)=>days<=ev.reminders[i]);
+        stage=due.at(-1);
+      }
+      if(stage&&ack[stage])stage=null;
+    }
+    if(!stage)continue;
+    const labels={ideas:'Find gift ideas',review:'Review gift options',buy:'Buy gift',final:'Buy gift',occasion:ev.label};
+    const note=days<0?'Overdue · '+date:days===0?'Today':date+' · '+days+' day'+(days===1?'':'s')+' left';
+    rows.push({key:'gift_'+ev.id+'_'+year+'_'+stage,t:'Free',title:labels[stage]+' · '+person.name,
+      d:esc(ev.label+' · '+note),gift:{event:ev.id,year,stage,day:iso,done:ack[stage]===iso}});
+  }
+  return rows;
+}
+async function giftMutate(action,payload={}){
+  const result=await api('/api/gifts',{body:{action,revision:giftData().revision,...payload}});
+  S.profile??={};S.profile[GIFT_PROFILE_KEY]=JSON.stringify(result.gift);
+  // Existing Shopping and Life renderers are refreshed from persisted state.
+  try{await load();}catch{toast('Saved. Refresh to update the other views.','warn');}
+  return result.gift;
+}
+function giftDateText(iso){return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso+'T00:00:00Z'));}
+function giftDaysLabel(date,today){const n=giftDayNumber(date)-giftDayNumber(today);return n===0?'Today':n<0?(-n)+'d overdue':n+'d left';}
+function giftStatus(r){return GIFT_STATUS_LABELS[r.status]||'Idea';}
+function mountGiftButtons(){
+  const home=document.getElementById('openTodoBtn'), tools=document.querySelector('#tab-life .life-mission-tools');
+  for(const [id,anchor,container] of [['homeGiftPlannerBtn',home,null],['lifeGiftPlannerBtn',null,tools]]){
+    if(document.getElementById(id)||(!anchor&&!container))continue;
+    const btn=document.createElement('button');btn.type='button';btn.id=id;btn.className='btn-ghost gift-launch';
+    btn.title='Gift Planner';btn.innerHTML=hunterInternalIcon('gift')+' Gift Planner';
+    btn.onclick=()=>openGiftPlanner();
+    if(anchor){anchor.after(btn);anchor.parentElement.classList.add('gift-home-tools');}
+    else {container.classList.add('gift-life-tools');container.appendChild(btn);}
+  }
+}
+let giftPlannerOpen=false;
+async function openGiftPlanner(focus=null){
+  if(giftPlannerOpen)return;
+  giftPlannerOpen=true;
+  let tab='upcoming',view=focus?{page:'event',...focus}:{page:'hub'},body,card,busy=false;
+  const icon=(name)=>hunterInternalIcon(name);
+  const money=n=>Number(n)?fmt(n):'—';
+  const textField=(name,label,value='',opts='')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${opts}></label>`;
+  const selectField=(name,label,values,value)=>`<label>${label}<select name="${name}">${values.map(([v,l])=>`<option value="${esc(v)}" ${v===value?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const monthDay=(name,label,md='')=>textField(name,label,md,'placeholder="MM-DD" maxlength="5" inputmode="text" pattern="[0-9]{2}-[0-9]{2}"');
+  const backButton=()=>`<button class="btn-ghost gift-back" type="button" data-gift-action="back">${icon('undo-2')} Back</button>`;
+  function render(){
+    const doc=giftData(),today=hoyLocal(),list=giftOccurrences(doc,today);
+    card.querySelector('.gift-head h3').textContent=view.page==='hub'?'Gift Planner':view.page==='person'?(view.id?'Edit person':'Add person'):view.page==='special'?'Add special date':'Gift details';
+    if(view.page==='hub'){
+      const filtered=list.filter(o=>tab==='upcoming'||o.ev.type===tab);
+      const rows=filtered.map(o=>`<button type="button" class="gift-row" data-gift-action="event" data-event="${esc(o.ev.id)}" data-year="${o.year}">
+        <div class="gift-row-top"><span class="gift-row-icon">${icon(o.ev.type==='birthday'?'party-popper':o.ev.type==='christmas'?'gift':'heart')}</span><span class="gift-row-name"><strong>${esc(o.person.name)}</strong><small>${esc(o.ev.label)} · ${esc(o.person.relationship)} · ${giftDateText(o.date)}</small></span><span class="gift-due ${o.date<today?'overdue':''}">${giftDaysLabel(o.date,today)}</span></div>
+        <div class="gift-row-bottom"><small class="gift-status ${giftIsFinished(o.record)?'finished':''}">${giftStatus(o.record)}${o.record.shopping_id&&!giftIsFinished(o.record)?' · In Shopping':''}</small><strong>${money(o.record.budget)}</strong>${icon('chevron-right')}</div></button>`).join('');
+      const people=Object.values(doc.people).map(p=>`<div class="gift-person-row"><div><strong>${esc(p.name)}</strong><small>${esc(p.relationship)}${p.archived?' · Archived':''}</small></div><button type="button" class="btn-ghost" data-gift-action="person" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">${icon('pencil')} Edit</button><button type="button" class="btn-ghost" data-gift-action="archive-person" data-id="${esc(p.id)}">${p.archived?'Restore':'Archive'}</button></div>`).join('');
+      const hist=Object.values(doc.records).filter(r=>r.date<today||giftIsFinished(r)).sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`<div class="gift-history-row"><div><strong>${esc(r.name)} · ${esc(r.label)}</strong><small>${giftDateText(r.date)} · ${esc(giftStatus(r))}</small>${r.idea?`<small>${esc(r.idea)}</small>`:''}</div><div><strong>${money(r.actual_cost??r.budget)}</strong>${r.actual_cost!=null?'<small>Actual</small>':''}</div></div>`).join('');
+      const active=list.filter(o=>!giftIsFinished(o.record));
+      const count=active.filter(o=>{const d=giftDayNumber(o.date)-giftDayNumber(today);return d>=0&&d<=30}).length;
+      const budget=active.reduce((sum,o)=>sum+(Number(o.record.budget)||0),0);
+      body.innerHTML=`<div class="gift-summary"><div><small>Next 30 days</small><strong>${count}</strong></div><div><small>Pending budget</small><strong>${fmt(budget)}</strong></div></div>
+      <div class="gift-tabs">${[['upcoming','Upcoming'],['birthday','Birthdays'],['christmas','Christmas'],['special','Special dates']].map(([k,l])=>`<button type="button" data-gift-action="tab" data-tab="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>
+      <div class="gift-list">${rows||'<div class="gift-empty">No dates yet. Add someone to get started.</div>'}</div>
+      <div class="gift-actions"><button type="button" class="btn-gold" data-gift-action="person">${icon('plus')} Add person</button><button type="button" class="btn-ghost" data-gift-action="special" ${Object.values(doc.people).some(p=>!p.archived)?'':'disabled'}>${icon('calendar-plus')} Special date</button></div>
+      <details class="gift-details"><summary>People · ${Object.keys(doc.people).length}</summary>${people||'<small>No people saved.</small>'}</details>
+      <details class="gift-details"><summary>Gift history</summary>${hist||'<small>No completed or past gift records.</small>'}</details>
+      <details class="gift-details"><summary>Archived occasions</summary>${Object.values(doc.events).filter(e=>e.archived&&!doc.people[e.person]?.archived).map(e=>`<div class="gift-person-row"><div><strong>${esc(doc.people[e.person]?.name||'')}</strong><small>${esc(e.label)}</small></div><button class="btn-ghost" type="button" data-gift-action="restore-event" data-event="${esc(e.id)}">Restore</button></div>`).join('')||'<small>No archived occasions.</small>'}</details>`;
+    }else if(view.page==='person'){
+      const p=doc.people[view.id]||{},b=doc.events[p.id+'_birthday'],x=doc.events[p.id+'_christmas'];
+      body.innerHTML=`${backButton()}<form data-gift-form="person" class="gift-form"><div class="gift-fields">
+      ${textField('name','Name',p.name||'','required maxlength="100"')}${selectField('relationship','Relationship',['Friend','Family','Partner','Colleague','Other'].map(x=>[x,x]),p.relationship||'Friend')}
+      ${monthDay('birthday','Birthday (MM-DD)',b&&!b.archived?b.md:'')}${selectField('christmas','Christmas list',[['yes','Yes'],['no','No']],x&&!x.archived?'yes':'no')}</div>
+      <label>Preferences (optional)<textarea name="preferences" maxlength="600" rows="3" placeholder="Interests, favorite brands...">${esc(p.preferences||'')}</textarea></label>
+      <button type="submit" class="btn-gold">Save person</button></form>`;
+    }else if(view.page==='special'){
+      body.innerHTML=`${backButton()}<form data-gift-form="special" class="gift-form">
+      ${selectField('person','Person',Object.values(doc.people).filter(p=>!p.archived).map(p=>[p.id,p.name]),'')}
+      <div class="gift-fields">${textField('label','Occasion','','required maxlength="80" placeholder="Anniversary"')}${monthDay('md','Date (MM-DD)')}</div>
+      <button class="btn-gold" type="submit">Save special date</button></form>`;
+    }else{
+      const ev=doc.events[view.event],p=ev&&doc.people[ev.person];
+      if(!ev||!p){view={page:'hub'};render();return;}
+      const r=giftRecordFor(doc,ev,view.year),date=giftAnnualDate(ev.md,view.year);
+      const locked=Boolean(r.purchased_at&&r.shopping_id),inShopping=Boolean(r.shopping_id&&(S.shopping||[]).some(x=>Number(x.id)===Number(r.shopping_id)));
+      body.innerHTML=`${backButton()}<div class="gift-event-heading"><div><strong>${esc(p.name)} · ${esc(ev.label)}</strong><small>${giftDateText(date)} · ${giftDaysLabel(date,today)}</small></div><span class="gift-status ${giftIsFinished(r)?'finished':''}">${giftStatus(r)}</span></div>
+      ${p.preferences?`<div class="gift-preferences">${esc(p.preferences)}</div>`:''}
+      <form data-gift-form="plan" class="gift-form"><div class="gift-fields">
+      ${ev.type==='special'?textField('label','Occasion',ev.label,'required maxlength="80"'):''}
+      ${monthDay('md','Annual date (MM-DD)',ev.md)}
+      ${textField('budget','Budget (COP)',r.budget||'','type="number" min="0" max="1000000000" step="1" placeholder="0"')}
+      </div>
+      <label>Gift idea<textarea name="idea" rows="3" maxlength="600" placeholder="What could you give?">${esc(r.idea||'')}</textarea></label>
+      ${textField('url','Product link (optional)',r.url||'','type="url" maxlength="1000" placeholder="https://"')}
+      ${r.url&&/^https?:\/\//i.test(r.url)?`<a class="gift-link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Open saved product ${icon('link')}</a>`:''}
+      ${selectField('status','Status',Object.entries(GIFT_STATUS_LABELS).filter(([k])=>locked?['purchased','delivered'].includes(k):!inShopping||!['purchased','delivered'].includes(k)),r.status||'idea')}
+      ${inShopping&&!locked?'<small class="gift-preferences">Complete the linked item in Shopping to record the purchase.</small>':''}
+      <div class="gift-reminder-title">${icon('bell')} Reminders · days before</div>
+      <div class="gift-fields">${['Find ideas','Review options','Buy gift','Final reminder'].map((l,i)=>textField('reminder'+i,l,ev.reminders[i],'type="number" min="1" max="365" required')).join('')}</div>
+      <button type="submit" class="btn-gold">Save gift plan</button></form>
+      <div class="gift-actions"><button type="button" class="btn-ghost" data-gift-action="shopping" ${!r.idea||giftIsFinished(r)||inShopping?'disabled':''}>${icon('shopping-cart')} ${inShopping?'In Shopping':'Add to Shopping'}</button><button type="button" class="btn-ghost" data-gift-action="archive-event">${icon('trash-2')} Archive date</button></div>`;
+    }
+    body.scrollTop=0;
+  }
+  async function submit(e){
+    const form=e.target.closest('[data-gift-form]');if(!form)return;
+    e.preventDefault();if(busy)return;
+    const d=Object.fromEntries(new FormData(form)),type=form.dataset.giftForm;
+    let action=type,payload;
+    if(type==='person'){
+      if(d.birthday&&!giftValidMD(d.birthday)){toast('Use a valid MM-DD birthday.','err');return;}
+      payload={id:view.id||null,name:d.name,relationship:d.relationship,birthday:d.birthday,christmas:d.christmas==='yes',preferences:d.preferences};
+    }else if(type==='special'){
+      if(!giftValidMD(d.md)){toast('Use a valid MM-DD date.','err');return;}
+      payload={person:d.person,label:d.label,md:d.md};
+    }else{
+      if(!giftValidMD(d.md)){toast('Use a valid MM-DD date.','err');return;}
+      const reminders=[0,1,2,3].map(i=>Number(d['reminder'+i]));
+      if(!reminders.every((n,i)=>Number.isInteger(n)&&n>=1&&n<=365&&(i===0||n<reminders[i-1]))){toast('Reminder days must decrease.','err');return;}
+      payload={event:view.event,year:view.year,md:d.md,budget:Number(d.budget||0),idea:d.idea,url:d.url,status:d.status,label:d.label,reminders};
+    }
+    busy=true;
+    try{await withBusy(form.querySelector('[type=submit]'),async()=>{await giftMutate(action,payload);toast('Gift Planner saved');if(type!=='plan')view={page:'hub'};render();});}catch{}finally{busy=false;}
+  }
+  async function click(e){
+    const b=e.target.closest('button[data-gift-action]');if(!b||busy)return;
+    const a=b.dataset.giftAction;
+    if(a==='back'){view={page:'hub'};render();return;}
+    if(a==='tab'){tab=b.dataset.tab;render();return;}
+    if(a==='person'){view={page:'person',id:b.dataset.id};render();return;}
+    if(a==='special'){view={page:'special'};render();return;}
+    if(a==='event'){view={page:'event',event:b.dataset.event,year:Number(b.dataset.year)};render();return;}
+    let action=a,payload={};
+    if(a==='shopping')payload={event:view.event,year:view.year};
+    else if(a==='archive-event')payload={event:view.event,archived:true},action='archive_event';
+    else if(a==='restore-event')payload={event:b.dataset.event,archived:false},action='archive_event';
+    else if(a==='archive-person')payload={id:b.dataset.id,archived:!giftData().people[b.dataset.id].archived},action='archive_person';
+    else return;
+    busy=true;
+    try{
+      await withBusy(b,async()=>{await giftMutate(action,payload);toast(a==='shopping'?'Added to Shopping':'Gift Planner updated');if(a!=='shopping')view={page:'hub'};render();});
+    }catch{}finally{busy=false;}
+  }
+  try{
+    await modal({title:'Gift Planner',icon:icon('gift'),okText:'Close',cancelText:'Close',lockClose:true,onMount(back){
+      card=back.querySelector('.modal-card');card.classList.add('gift-card');
+      const close=card.querySelector('.m-cancel');close.className='doc-close gift-close';close.setAttribute('aria-label','Close');close.innerHTML=icon('x');
+      card.innerHTML='<div class="doc-head gift-head"><h3>Gift Planner</h3></div><div class="doc-body gift-body"></div>';
+      card.querySelector('.gift-head').append(close);
+      card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-label','Gift Planner');
+      body=card.querySelector('.gift-body');body.addEventListener('submit',submit);body.addEventListener('click',click);render();
+      close.focus();
+    }});
+  }finally{giftPlannerOpen=false;}
+}
+async function giftCheck(button){
+  const {giftEvent:event,giftYear:year,giftStage:stage,day}=button.dataset;
+  if(day!==hoyLocal()){toast('Complete this reminder on the actual day.','warn');return;}
+  const done=!button.classList.contains('on');
+  if(done&&['buy','final'].includes(stage)){
+    const r=giftData().records[event+':'+year]||{};
+    if(r.shopping_id&&(S.shopping||[]).some(x=>Number(x.id)===Number(r.shopping_id)&&!x.bought_at)){
+      toast('Complete the linked gift in Shopping first.','warn');openShoppingModal();return;
+    }
+    // The check means purchase, not only viewing the reminder.
+    if(!await confirmAction({icon:hunterInternalIcon('gift'),title:'Gift purchased?',text:'Confirm that you bought the gift. No expense will be created here.',okText:'Mark purchased'}))return;
+  }
+  try{await withBusy(button,()=>giftMutate('ack',{event,year:Number(year),stage,day,done}));}catch{}
+}
+
+
 function lifeRoutinePlan(iso,wd,overrides=null){
   const weeklyShiftKey = (S.shifts || {})[wd] || 'libre';
   const shiftKey = isLifeRestDate(iso) ? 'descanso' : weeklyShiftKey;
@@ -8595,9 +8819,10 @@ function lifeRoutinePlan(iso,wd,overrides=null){
       d:`Pending since ${recoveryDayLabel(x.original_day)} · complete the normal activity flow; only then will the original Habit day be checked.`,
       key:`recovery_${x.id}`, sourceAct:x.activity, recoveryId:x.id, recoveryOriginal:x.original_day });
   }
+  lista.push(...giftLifeRows(iso));
   // V170: apply permanent name/description/deletion overrides to every system activity,
   // including generated reminders. Extras and recovery missions keep their own records.
-  lista = lista.map(a => (a.extraId || a.recoveryId) ? a : applyLifeActivityOverride(a)).filter(Boolean);
+  lista = lista.map(a => (a.extraId || a.recoveryId || a.gift) ? a : applyLifeActivityOverride(a)).filter(Boolean);
   // aplicar overrides de hora (la lista se reordena sola con la nueva hora)
   lista.forEach(a => { a.t = a.recoveryId ? a.t : effTime(a.key, iso, a.t, overrides); });
   // ORDENAR TODO por hora real (los textos como Sleep/Afternoon/Night van al final en orden lógico)
@@ -8617,6 +8842,10 @@ function renderRoutineDay() {
   let html = '';
   if (rest && msg) html += `<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p>${msg}</p></div>`;
   html += lista.map(a => {
+    if(a.gift){
+      const g=a.gift;
+      return `<div class="routine-block gift-life-row ${g.done?'done':''}"><span class="rb-time">${esc(a.t)}</span><div class="rb-body"><div class="rb-title">${hunterInternalIcon('gift')} ${esc(a.title)} <button class="gift-life-open" type="button" data-gift-open="${esc(g.event)}" data-year="${g.year}" title="Open Gift Planner" aria-label="Open Gift Planner">${hunterInternalIcon('pencil')}</button></div><div class="rb-desc">${a.d}</div></div><button type="button" class="rb-check ${g.done?'on':''}" data-gift-event="${esc(g.event)}" data-gift-year="${g.year}" data-gift-stage="${g.stage}" data-day="${iso}" aria-label="${g.done?'Undo':'Complete'} gift reminder">${g.done?'✓':''}</button></div>`;
+    }
     const isDone = done.has(`${iso}|${a.key}`);
     // botón borrar: las extra se borran de la BD; las principales se ocultan para ese día
     const delBtn = a.todoId&&isDone?'':a.recoveryId
@@ -9076,8 +9305,10 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  const giftOpen=e.target.closest('[data-gift-open]');if(giftOpen){await openGiftPlanner({event:giftOpen.dataset.giftOpen,year:Number(giftOpen.dataset.year)});return;}
   const c = e.target.closest('.rb-check');
   if (!c) return;
+  if(c.dataset.giftEvent){if(_routineBusy)return;_routineBusy=true;try{await giftCheck(c);}finally{_routineBusy=false;}return;}
   if (_routineBusy) return;                 // evita doble disparo del mismo toque (móvil)
   _routineBusy = true;
   try {

@@ -5602,6 +5602,7 @@ def shopping_complete():
         con.execute('UPDATE shopping SET done=slots, bought_at=?, cost=?, method=?, expense_id=?, compra_id=? WHERE id=?',
                     (date.today().isoformat(), cost, method, expense_id, compra_id, iid))
 
+        gift_shopping_update(con, iid, 'bought', todo_life_today(), cost)
         linked_dream_id = item.get('wishlist_dream_id')
         if linked_dream_id:
             linked_dream = con.execute(
@@ -5636,6 +5637,7 @@ def shopping_bought():
         item = dict(row)
         con.execute('UPDATE shopping SET done=slots, bought_at=?, cost=?, method=? WHERE id=?',
                     (date.today().isoformat(), cost, method, iid))
+        gift_shopping_update(con, iid, 'bought', todo_life_today(), cost)
         linked_dream_id = item.get('wishlist_dream_id')
         if linked_dream_id:
             linked_dream = con.execute(
@@ -5678,6 +5680,7 @@ def shopping_unbuy():
         ).fetchone()
         next_position = int(dict(next_position_row).get('next_order') or 1) if next_position_row else 1
         con.execute("UPDATE shopping SET bought_at='', done=0, cost=0, method='', expense_id=NULL, compra_id=NULL, sort_order=? WHERE id=?", (next_position, iid))
+        gift_shopping_update(con, iid, 'unbuy')
         linked_dream_id = item.get('wishlist_dream_id')
         if linked_dream_id:
             linked_dream = con.execute(
@@ -5708,8 +5711,9 @@ def shopping_tick():
 
 @app.delete('/api/shopping/<int:i>')
 def shopping_del(i):
-    db().execute('DELETE FROM shopping WHERE id=?', (i,))
-    db().commit()
+    with transaction() as con:
+        gift_shopping_update(con, i, 'delete')
+        con.execute('DELETE FROM shopping WHERE id=?', (i,))
     return jsonify(ok=True)
 
 
@@ -5989,6 +5993,247 @@ def english_assessment_add():
         d.rollback()
         raise
     return jsonify(ok=True)
+
+
+# V227 · Gift Planner: independent annual occasion data, stored in existing study_profile.
+GIFT_KEY = 'gift_planner_v227'
+GIFT_STATUSES = ('idea', 'searching', 'purchased', 'delivered', 'skipped')
+GIFT_STAGES = ('ideas', 'review', 'buy', 'final', 'occasion')
+
+
+def gift_empty():
+    return {'revision': 0, 'people': {}, 'events': {}, 'records': {}}
+
+
+def gift_doc(con, lock=False):
+    if lock:
+        con.execute("INSERT INTO study_profile (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING",
+                    (GIFT_KEY, json.dumps(gift_empty())))
+        con.execute('UPDATE study_profile SET value=value WHERE key=?', (GIFT_KEY,))
+    row = con.execute('SELECT value FROM study_profile WHERE key=?', (GIFT_KEY,)).fetchone()
+    if not row:
+        return gift_empty()
+    doc = json.loads(dict(row)['value'])
+    if not isinstance(doc, dict) or not all(isinstance(doc.get(k), dict) for k in ('people','events','records')):
+        raise ValueError('Gift Planner data needs review; no changes were made')
+    return doc
+
+
+def gift_write(con, doc):
+    doc['revision'] = int(doc.get('revision', 0)) + 1
+    con.execute('UPDATE study_profile SET value=? WHERE key=?', (json.dumps(doc, ensure_ascii=False), GIFT_KEY))
+
+
+def gift_text(value, max_len, required=False):
+    value = str(value or '').strip()
+    if len(value) > max_len or (required and not value):
+        raise ValueError('Check the required fields and text length')
+    return value
+
+
+def gift_month_day(value):
+    value = str(value or '').strip()
+    if not re.fullmatch(r'\d{2}-\d{2}', value):
+        raise ValueError('Choose a valid month and day')
+    date.fromisoformat('2000-' + value)
+    return value
+
+
+def gift_year_date(md, year):
+    if md == '02-29':
+        try:
+            return date(year, 2, 29).isoformat()
+        except ValueError:
+            return date(year, 2, 28).isoformat()
+    return date.fromisoformat(f'{year}-{md}').isoformat()
+
+
+def gift_reminders(value):
+    if not isinstance(value, list) or len(value) != 4 or any(type(n) is not int or not 0 <= n <= 365 for n in value):
+        raise ValueError('Enter four reminder days between 0 and 365')
+    if not (value[0] > value[1] > value[2] > value[3] >= 1):
+        raise ValueError('Reminder days must decrease, with the last at least one day before')
+    return value
+
+
+def gift_record(doc, ev, year):
+    key = f"{ev['id']}:{year}"
+    r = doc['records'].get(key)
+    if r is None:
+        p = doc['people'][ev['person']]
+        r = {'event': ev['id'], 'year': year, 'date': gift_year_date(ev['md'], year),
+             'name': p['name'], 'label': ev['label'], 'status': 'idea', 'budget': 0,
+             'idea': '', 'url': '', 'acks': {}, 'shopping_id': None}
+        doc['records'][key] = r
+    return r
+
+
+def gift_shopping_update(con, iid, mode, purchased='', cost=0):
+    # Ordinary Shopping requests never create a Gift Planner profile.
+    try:
+        doc = gift_doc(con)
+    except (ValueError, TypeError, AttributeError):
+        logger.warning('Gift Planner profile unreadable; ordinary Shopping stays available')
+        return
+    if not any(isinstance(r, dict) and r.get('shopping_id') == iid for r in doc['records'].values()):
+        return
+    doc = gift_doc(con, lock=True)
+    changed = False
+    for r in doc['records'].values():
+        if r.get('shopping_id') != iid:
+            continue
+        if mode == 'bought':
+            if r['status'] != 'delivered':
+                r['status'] = 'purchased'
+            r['purchased_at'] = purchased
+            r['actual_cost'] = cost
+        elif mode == 'unbuy':
+            if r['status'] == 'purchased':
+                r['status'] = 'searching'
+            r.pop('purchased_at', None)
+            r.pop('actual_cost', None)
+            for stage in ('buy','final'):
+                r['acks'].pop(stage, None)
+        elif mode == 'delete':
+            r['shopping_id'] = None
+        changed = True
+    if changed:
+        gift_write(con, doc)
+
+
+@app.post('/api/gifts')
+def gift_mutation():
+    j = request.get_json(silent=True) or {}
+    today = todo_life_today()
+    action = j.get('action')
+    try:
+        with transaction() as con:
+            doc = gift_doc(con, lock=True)
+            if j.get('revision') != doc['revision']:
+                return jsonify(error='Gift Planner changed on another device. Refresh before retrying.'), 409
+            people, events = doc['people'], doc['events']
+            if action == 'person':
+                pid = j.get('id') or secrets.token_hex(8)
+                if j.get('id') and pid not in people:
+                    raise ValueError('Person not found')
+                if not j.get('id') and len(people) >= 300:
+                    raise ValueError('Person limit reached')
+                name = gift_text(j.get('name'), 100, True)
+                relationship = gift_text(j.get('relationship'), 40, True)
+                birthday = gift_month_day(j['birthday']) if j.get('birthday') else ''
+                p = {'id': pid, 'name': name, 'relationship': relationship,
+                     'preferences': gift_text(j.get('preferences'), 600), 'archived': bool(people.get(pid,{}).get('archived'))}
+                people[pid] = p
+                for kind, md, enabled, label in [('birthday',birthday,bool(birthday),'Birthday'),
+                                               ('christmas','12-24',j.get('christmas') is True,'Christmas')]:
+                    eid = pid + '_' + kind
+                    old = events.get(eid)
+                    if old:
+                        old['archived'] = not enabled
+                        if md and kind == 'birthday':
+                            old['md'] = md
+                    elif enabled:
+                        events[eid] = {'id':eid,'person':pid,'type':kind,'label':label,'md':md,
+                                       'created':today,'archived':False,'reminders':[30,15,7,1]}
+            elif action == 'archive_person':
+                p = people.get(j.get('id'))
+                if not p:
+                    raise ValueError('Person not found')
+                p['archived'] = j.get('archived') is True
+            elif action == 'special':
+                pid = j.get('person')
+                if pid not in people or people[pid].get('archived'):
+                    raise ValueError('Choose an active person')
+                if len(events) >= 900:
+                    raise ValueError('Event limit reached')
+                eid = secrets.token_hex(8) + '_special'
+                events[eid] = {'id':eid,'person':pid,'type':'special','label':gift_text(j.get('label'),80,True),
+                               'md':gift_month_day(j.get('md')),'created':today,'archived':False,
+                               'reminders':gift_reminders(j.get('reminders',[30,15,7,1]))}
+            else:
+                ev = events.get(j.get('event'))
+                if not ev:
+                    raise ValueError('Event not found')
+                if action == 'archive_event':
+                    ev['archived'] = j.get('archived') is True
+                else:
+                    if ev.get('archived') or people[ev['person']].get('archived'):
+                        raise ValueError('Restore this event first')
+                    year = j.get('year')
+                    if type(year) is not int or not 1900 <= year <= int(today[:4])+1:
+                        raise ValueError('Invalid event year')
+                    if action == 'plan':
+                        md = gift_month_day(j.get('md'))
+                        reminders = gift_reminders(j.get('reminders'))
+                        label = gift_text(j.get('label'),80,True) if ev['type']=='special' else ev['label']
+                        budget = j.get('budget', 0)
+                        if type(budget) is not int or not 0 <= budget <= 1000000000:
+                            raise ValueError('Enter a valid COP budget')
+                        idea = gift_text(j.get('idea'),600)
+                        url = gift_text(j.get('url'),1000)
+                        if url and (not re.match(r'^https?://[^\s]+$', url, re.I) or not urllib.parse.urlsplit(url).hostname):
+                            raise ValueError('Use a valid http or https link')
+                        status = j.get('status')
+                        if status not in GIFT_STATUSES:
+                            raise ValueError('Invalid gift status')
+                        ev.update(md=md, reminders=reminders, label=label)
+                        r = gift_record(doc,ev,year)
+                        if r.get('shopping_id') and r.get('purchased_at') and status not in ('purchased','delivered'):
+                            raise ValueError('Return the purchase to Shopping before changing this status')
+                        if status in ('purchased','delivered') and r.get('shopping_id') and not r.get('purchased_at') and con.execute(
+                            "SELECT id FROM shopping WHERE id=? AND (bought_at IS NULL OR bought_at='')", (r['shopping_id'],)).fetchone():
+                            raise ValueError('Complete the linked Shopping item first to keep the purchase synchronized')
+                        # Current occurrence can be edited; earlier recorded snapshots are untouched.
+                        if r['date'] >= today:
+                            r.update(date=gift_year_date(md,year),name=people[ev['person']]['name'],label=label)
+                        if r['status'] in ('purchased','delivered','skipped') and status in ('idea','searching'):
+                            for stage in ('buy','final'):
+                                r['acks'].pop(stage,None)
+                        r.update(budget=budget,idea=idea,url=url,status=status)
+                    elif action == 'ack':
+                        stage, day, done = j.get('stage'), j.get('day'), j.get('done')
+                        if stage not in GIFT_STAGES or day != today or type(done) is not bool:
+                            raise ValueError('Complete the reminder on the actual day')
+                        event_date = gift_year_date(ev['md'],year)
+                        if event_date < ev['created']:
+                            raise ValueError('This occurrence predates the event')
+                        if stage == 'occasion':
+                            if day != event_date:
+                                raise ValueError('The occasion is not today')
+                        elif day < (date.fromisoformat(event_date)-timedelta(days=ev['reminders'][GIFT_STAGES.index(stage)])).isoformat():
+                            raise ValueError('This reminder is not due yet')
+                        r = gift_record(doc,ev,year)
+                        if done:
+                            if stage in ('buy','final') and r['status'] not in ('delivered','skipped'):
+                                if r.get('shopping_id') and not r.get('purchased_at') and con.execute(
+                                    "SELECT id FROM shopping WHERE id=? AND (bought_at IS NULL OR bought_at='')", (r['shopping_id'],)).fetchone():
+                                    raise ValueError('Complete the linked Shopping item first to keep the purchase synchronized')
+                                r['status'] = 'purchased'
+                            elif stage in ('ideas','review') and r['status']=='idea':
+                                r['status'] = 'searching'
+                            r['acks'][stage] = day
+                        elif r['acks'].get(stage)==day:
+                            r['acks'].pop(stage,None)
+                            if stage in ('buy','final') and r['status']=='purchased' and not r.get('purchased_at') and not any(s in r['acks'] for s in ('buy','final')):
+                                r['status']='searching'
+                    elif action == 'shopping':
+                        r = gift_record(doc,ev,year)
+                        if r['status'] in ('purchased','delivered','skipped'):
+                            raise ValueError('This gift does not need a Shopping item')
+                        if not r['idea']:
+                            raise ValueError('Save a gift idea first')
+                        if not r.get('shopping_id') or not con.execute('SELECT id FROM shopping WHERE id=?',(r['shopping_id'],)).fetchone():
+                            order = dict(con.execute("SELECT COALESCE(MAX(sort_order),0)+1 AS n FROM shopping WHERE bought_at IS NULL OR bought_at=''").fetchone())['n']
+                            item = con.execute('INSERT INTO shopping (name,slots,done,created,sort_order) VALUES (?,1,0,?,?) RETURNING id',
+                                               (f"Gift for {r['name']}: {r['idea'][:160]} ({r['label']} {year})",today,order)).fetchone()
+                            r['shopping_id'] = dict(item)['id']
+                            r['status'] = 'searching'
+                    else:
+                        raise ValueError('Unknown Gift Planner action')
+            gift_write(con,doc)
+        return jsonify(ok=True, gift=doc)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+        return jsonify(error=str(exc) if isinstance(exc, ValueError) else 'Invalid Gift Planner data'), 400
 
 
 @app.post('/api/profile')

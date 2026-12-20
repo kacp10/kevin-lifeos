@@ -5508,3 +5508,69 @@ html.life-modal-scroll-locked body {
 }
 
 @media(max-width:600px){.todo-life-schedule-card input{font-size:16px;}}
+
+/* V227 · Gift Planner. Shared dark dialog and 44px controls, scoped to the new module. */
+.gift-home-tools{flex-wrap:wrap;justify-content:flex-end}
+.gift-life-tools{gap:8px;align-items:center;flex-wrap:wrap}
+.gift-life-tools>button,.gift-launch{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.gift-card.modal-card{width:min(640px,calc(100vw - 24px));max-width:100%;max-height:88vh;max-height:min(88dvh,800px);padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left}
+.gift-head{padding:16px 20px;gap:12px}
+.gift-head h3{overflow-wrap:anywhere}
+.gift-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--txt);cursor:pointer}
+.gift-body{min-height:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;padding:16px 20px 20px;display:grid;gap:12px}
+.gift-summary,.gift-fields,.gift-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.gift-summary>div{display:grid;gap:5px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.gift-summary small,.gift-row-name small,.gift-person-row small,.gift-event-heading small,.gift-history-row small{display:block;color:var(--mut);font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
+.gift-summary strong{font-size:1.2rem;overflow-wrap:anywhere}
+.gift-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.gift-tabs button{border:1px solid var(--line);background:transparent;color:var(--txt);border-radius:10px;min-width:0;min-height:44px;padding:7px 4px;font:inherit;font-size:.76rem;font-weight:600;cursor:pointer}
+.gift-tabs button[aria-pressed=true]{background:rgba(255,255,255,.065);border-color:var(--mut);font-weight:800}
+.gift-list{display:grid;gap:8px}
+.gift-row{display:grid;gap:10px;min-width:0;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(255,255,255,.025);color:var(--txt);font:inherit;cursor:pointer}
+.gift-row:hover{border-color:var(--mut)}
+.gift-row-top{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:9px}
+.gift-row-name{min-width:0;overflow-wrap:anywhere;display:grid;gap:3px}
+.gift-row-icon{display:grid;place-items:center;color:var(--txt)}
+.gift-due{font-size:.74rem;font-weight:700;white-space:nowrap;color:var(--txt)}
+.gift-due.overdue{color:var(--gold)}
+.gift-row-bottom{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:9px}
+.gift-row-bottom strong{margin-left:auto;font-size:.83rem}
+.gift-status{font-size:.77rem;color:var(--mut);font-weight:600;overflow-wrap:anywhere}
+.gift-status.finished{color:var(--ok)}
+.gift-empty{padding:22px 10px;text-align:center;color:var(--mut);font-size:.86rem;border:1px dashed var(--line);border-radius:12px}
+.gift-card .btn-gold,.gift-card .btn-ghost{min-height:44px;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:12px;font-family:inherit;font-weight:700;font-size:.83rem;text-align:center;white-space:normal;cursor:pointer}
+.gift-card button:disabled{opacity:.45;cursor:not-allowed}
+.gift-details{border-top:1px solid var(--line);padding-top:12px}
+.gift-details summary{font-size:.85rem;font-weight:700;color:var(--txt);cursor:pointer;min-height:28px}
+.gift-details>small{color:var(--mut);font-size:.78rem}
+.gift-person-row,.gift-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.gift-history-row{grid-template-columns:minmax(0,1fr) auto}
+.gift-history-row>div:last-child{text-align:right}
+.gift-person-row strong,.gift-history-row strong{font-size:.83rem;overflow-wrap:anywhere}
+.gift-form{display:grid;gap:12px}
+.gift-form label{display:grid;gap:5px;min-width:0;color:var(--mut);font-size:.78rem}
+.gift-form input,.gift-form select,.gift-form textarea{display:block;width:100%;max-width:100%;min-width:0;min-inline-size:0;box-sizing:border-box;margin:0;min-height:44px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font:inherit;font-size:16px;color-scheme:dark}
+.gift-form input,.gift-form select{height:44px}
+.gift-form textarea{resize:vertical;min-height:76px}
+.gift-form select{appearance:none;-webkit-appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--txt) 50%),linear-gradient(135deg,var(--txt) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.gift-form .btn-gold{width:100%}
+.gift-back{justify-self:start}
+.gift-event-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.gift-event-heading>div{min-width:0;overflow-wrap:anywhere}
+.gift-preferences{color:var(--mut);font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
+.gift-reminder-title,.gift-link{display:flex;align-items:center;gap:6px;color:var(--txt);font-size:.82rem;font-weight:600}
+.gift-life-open{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;background:transparent;padding:2px;color:var(--mut);cursor:pointer;vertical-align:middle}
+.gift-life-open svg{width:16px;height:16px}
+.gift-card :is(button,input,select,textarea,a):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:620px){
+  .gift-home-tools{width:100%;justify-content:flex-start}
+  .gift-life-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gift-life-tools>button{width:100%;min-width:0;font-size:.76rem;padding-inline:6px;white-space:normal}
+  .gift-card.modal-card{max-height:92vh;max-height:92dvh}
+  .gift-head{padding:14px}
+  .gift-body{padding:14px;gap:10px}
+  .gift-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gift-row-top{grid-template-columns:22px minmax(0,1fr) auto;gap:6px}
+  .gift-person-row{grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
+  .gift-person-row button{padding-inline:6px;font-size:.72rem}
+}
