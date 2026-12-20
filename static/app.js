@@ -8459,9 +8459,22 @@ function lifeChoreISO(n){return new Date(n*86400000).toISOString().slice(0,10);}
 function lifeChoreSettings(){
   try {const v=JSON.parse(S.profile?.life_periodic_chores_v226||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}
 }
-function lifeBedroomExtra(iso){
-  if(iso<LIFE_CHORES_START)return null;
-  return (S.routine_extra||[]).find(x=>!x.day&&!x.habit&&!x.scheduled&&/^(clean (?:my |the )?(?:bedroom|room))$/i.test(String(x.title||'').trim())&&(!x.effective_from||String(x.effective_from).slice(0,10)<=iso))||null;
+// A recurring cleaning reminder may have more than one legacy custom record.
+// Match only exact cleaning titles (with optional old emoji), never dated events or To-do tasks.
+function lifeBedroomExtras(iso,includeFuture=false){
+  if(iso<LIFE_CHORES_START)return [];
+  return (S.routine_extra||[]).filter(x=>{
+    const title=String(x.title||'').replace(/^[\s\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+/u,'').trim();
+    return !x.day&&!x.todo_id&&!Number(x.scheduled||0)&&/^(clean (?:my |the )?(?:bedroom|room))$/i.test(title)
+      &&(includeFuture||!x.effective_from||String(x.effective_from).slice(0,10)<=iso);
+  }).sort((a,b)=>Number(a.id)-Number(b.id));
+}
+function lifeBedroomExtra(iso,candidates=lifeBedroomExtras(iso)){
+  const done=new Set(S.rdone||[]);
+  // Keep the original key if already checked, including the generated legacy reminder.
+  if(done.has(iso+'|cleanbedroom'))return null;
+  return candidates.find(x=>done.has(iso+'|extra_'+x.id))
+    || candidates.find(x=>x.habit) || candidates[0] || null;
 }
 function lifeChoreRule(key,iso,settings=lifeChoreSettings()){
   const base=LIFE_CHORE_DEFAULTS[key];
@@ -8492,15 +8505,16 @@ function lifeChoreVisible(rule,iso,checks,legacy=false){
   if(rule.mode==='weekend'&&lifeChoreDay(iso)-lifeChoreDay(due)>1)return false;
   return !checks.some(d=>d>=due&&d<iso);
 }
-function lifePeriodicChores(iso,bedroomExtra=lifeBedroomExtra(iso)){
+function lifePeriodicChores(iso,bedroomExtra=lifeBedroomExtra(iso),bedroomAliases=lifeBedroomExtras(iso)){
   const settings=lifeChoreSettings(), rows=[];
   for(const key of Object.keys(LIFE_CHORE_DEFAULTS)){
     if(key==='cleanbedroom'&&iso<LIFE_CHORES_START)continue;
     const rule=lifeChoreRule(key,iso,settings), actual=key==='cleanbedroom'&&bedroomExtra?`extra_${bedroomExtra.id}`:key;
-    const checks=(S.rdone||[]).filter(x=>x.endsWith('|'+actual)).map(x=>x.split('|')[0]);
+    const aliases=key==='cleanbedroom'?new Set(['cleanbedroom',...bedroomAliases.map(x=>'extra_'+x.id),actual]):new Set([actual]);
+    const checks=(S.rdone||[]).filter(x=>aliases.has(x.split('|')[1])).map(x=>x.split('|')[0]);
     if(!lifeChoreVisible(rule,iso,checks,iso<LIFE_CHORES_START))continue;
     const label=rule.mode==='semimonth'?'15th & end of month':rule.mode==='weekend'?'Saturday · Sunday if pending':`every ${rule.days} day${rule.days===1?'':'s'}`;
-    rows.push({key:actual,periodicKey:key,t:key==='cleanbedroom'&&bedroomExtra?bedroomExtra.time||rule.t:rule.t,title:key==='cleanbedroom'&&bedroomExtra?bedroomExtra.title:rule.title,d:`Reminder — ${label}.`,...(key==='cleanbedroom'&&bedroomExtra?{extraId:bedroomExtra.id}:{})});
+    rows.push({key:actual,periodicKey:key,t:key==='cleanbedroom'&&bedroomExtra?bedroomExtra.time||rule.t:rule.t,title:key==='cleanbedroom'&&bedroomExtra?bedroomExtra.title:rule.title,d:key==='cleanbedroom'&&bedroomExtra&&String(bedroomExtra.descr||'').trim()?bedroomExtra.descr:`Reminder — ${label}.`,...(key==='cleanbedroom'&&bedroomExtra?{extraId:bedroomExtra.id}:{})});
   }
   return rows;
 }
@@ -8543,11 +8557,15 @@ function lifeRoutinePlan(iso,wd,overrides=null){
   }
   const [yy, mm, dd] = iso.split('-').map(Number);
   // Periodic chores are independent of daily habits and Recovery.
-  const bedroomExtra=lifeBedroomExtra(iso);
-  if(bedroomExtra && iso>=LIFE_CHORES_START){
-    lista=lista.filter(a=>a.key!==`extra_${bedroomExtra.id}`);
+  const bedroomAliases=lifeBedroomExtras(iso);
+  const bedroomExtra=lifeBedroomExtra(iso,bedroomAliases);
+  if(iso>=LIFE_CHORES_START){
+    // Remove all legacy copies from the ordinary planner; the weekend rule emits one.
+    // Future-start records must not leak into the ordinary planner before their start.
+    const keys=new Set(lifeBedroomExtras(iso,true).map(x=>'extra_'+x.id));
+    lista=lista.filter(a=>!keys.has(a.key));
   }
-  for(const chore of lifePeriodicChores(iso,bedroomExtra)){
+  for(const chore of lifePeriodicChores(iso,bedroomExtra,bedroomAliases)){
     if(hiddenWeek.has(`${wd}|${chore.key}`)||hiddenDay.has(`${iso}|${chore.key}`))continue;
     if(!lista.some(a=>a.key===chore.key))lista.push(chore);
   }
