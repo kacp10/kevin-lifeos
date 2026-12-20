@@ -24,12 +24,46 @@ class FoodRankingTests(unittest.TestCase):
         self.assertEqual(ranked[0]['name'], 'Fried chicken')
         self.assertEqual(len(ranked),len(rows)-2)
         self.assertEqual([f['name'] for f in ranked if f['closeMatch']], [
-            'Fried chicken','Chicken thigh, fried','Chicken breast, cooked, fried','Chicken wing, fried, coated, from raw'])
+            'Fried chicken','Chicken breast, cooked, fried','Chicken thigh, fried','Chicken wing, fried, coated, from raw'])
         first = ranked[0]
         original = next(r for r in rows if r['fdcId']==first['fdcId'])
         self.assertEqual((first['protein'], first['kcal']), (original['foodNutrients'][0]['value'],250))
         self.assertEqual(first['portion'],100)
         self.assertIn(str(first['fdcId']),first['source'])
+
+    def test_real_report_generic_before_offal_and_unrelated(self):
+        # Descriptions from the user's real search; nutrition values are fixture values.
+        descriptions = [
+            'Chicken wing, fried, coated, from raw',
+            'Chicken, broilers or fryers, giblets, cooked, fried',
+            'Chicken, liver, all classes, cooked, pan-fried',
+            'Chicken, broilers or fryers, meat only, cooked, fried',
+            'Chicken, broilers or fryers, breast, meat only, cooked, fried',
+            'Chicken, broilers or fryers, thigh, meat only, cooked, fried',
+            'Chicken, NS as to part, fried, coated, skin / coating eaten',
+            'Chicken, NS as to part, fried, coated, skin / coating not eaten',
+            'Chicken, broilers or fryers, skin only, cooked, fried, flour',
+            'POPEYES, Fried Chicken, Mild, Breast, meat and skin with breading',
+            'Chicken, meatless, breaded, fried',
+            'Fried broccoli','Dove, fried','Calamari, fried',
+            'Chicken, broilers or fryers, drumstick, meat only, cooked, fried',
+        ]
+        raw=[dict(food(15+i/10,250),fdcId=i+1,description=name) for i,name in enumerate(descriptions)]
+        ranked=food_functions()['gym_food_search_rows']({'foods':raw},'fried chicken')
+        self.assertEqual(ranked[0]['fdcId'],7)
+        self.assertEqual(ranked[0]['displayName'],'Fried chicken (skin/coating eaten)')
+        self.assertEqual(ranked[0]['usdaDescription'],descriptions[6])
+        self.assertEqual(ranked[0]['protein'],15.6)
+        self.assertEqual(ranked[0]['matchGroup'],'generic')
+        for idx in (2,3,9,10,11):
+            self.assertFalse(next(x for x in ranked if x['fdcId']==idx)['closeMatch'],descriptions[idx-1])
+        for idx in (12,13,14):
+            self.assertNotIn(idx,[x['fdcId'] for x in ranked])
+        self.assertEqual(next(x for x in ranked if x['fdcId']==5)['displayName'],'Fried chicken breast (meat only)')
+        self.assertEqual(next(x for x in ranked if x['fdcId']==8)['displayName'],'Fried chicken (skin/coating not eaten)')
+        # A deliberate request for liver remains valid.
+        liver=food_functions()['gym_food_search_rows']({'foods':raw},'fried chicken liver')
+        self.assertTrue(next(x for x in liver if x['fdcId']==3)['closeMatch'])
 
     def test_requested_composite_is_not_penalized(self):
         rows = [dict(food(), fdcId=i+1, description=n) for i,n in enumerate(
@@ -91,21 +125,30 @@ let selected=null,imported=null,closed=0,endpoint='';
 g225catalog=()=>catalog;
 g225modal=()=>({back:{isConnected:true},body:{querySelector:q=>fields[q]??={value:'',innerHTML:''}},close(){closed++}});
 g226EditFood=(_date,_parent,f,imp)=>{if(imp)imported=f;};
-globalThis.api=async url=>{endpoint=url;return {foods:[{fdcId:1,name:'Rice, fried, with chicken',protein:10,kcal:180,closeMatch:false},{fdcId:2,name:'Chicken breast, fried',protein:25,kcal:220,closeMatch:true}]}};
+globalThis.api=async url=>{endpoint=url;return {foods:[{fdcId:1,name:'Rice, fried, with chicken',protein:10,kcal:180,closeMatch:false},{fdcId:2,name:'Chicken breast, fried',displayName:'Fried chicken breast',usdaDescription:'Chicken breast, fried',protein:25,kcal:220,closeMatch:true,matchGroup:'breast'}]}};
 g226SearchFood('2026-12-19',{},item=>selected=item);
 fields['[name=query]']={value:'pollo frito'};
 await fields['[data-food-search]'].onsubmit({preventDefault(){}});
 const out=fields['[data-results]'];
 assert.match(endpoint,/fried%20chicken$/);
 assert.ok(out.innerHTML.indexOf('Your catalog')<out.innerHTML.indexOf('Best matches'));
-assert.ok(out.innerHTML.indexOf('Chicken breast, fried')<out.innerHTML.indexOf('Rice, fried, with chicken'));
+assert.ok(out.innerHTML.indexOf('Fried chicken breast')<out.innerHTML.indexOf('Rice, fried, with chicken'));
 out.onclick({target:{closest:q=>q==='[data-result]'?{dataset:{result:'1'}}:null}});
-assert.equal(imported.fdcId,2);
+assert.equal(imported.fdcId,2);assert.equal(imported.usdaDescription,'Chicken breast, fried');assert.equal(imported.displayName,'Fried chicken breast');
 g226SearchFood('2026-12-19',{},item=>selected=item);
 await fields['[data-food-search]'].onsubmit({preventDefault(){}});
 out.onclick({target:{closest:q=>q==='[data-local]'?{dataset:{local:'0'}}:null}});
 assert.equal(selected.id,'existing');
 assert.equal(selected.portion,150);
+globalThis.api=async()=>({foods:[
+ ...Array.from({length:5},(_,i)=>({fdcId:10+i,name:'Generic reference '+i,displayName:'Generic preparation '+i,protein:20,kcal:240,closeMatch:true,matchGroup:'generic'})),
+ ...['breast','thigh','drumstick','wing'].map((cut,i)=>({fdcId:30+i,name:'Chicken '+cut+', fried',displayName:'Fried chicken '+cut,protein:20,kcal:240,closeMatch:true,matchGroup:cut}))
+]});
+g226SearchFood('2026-12-19',{},item=>selected=item);
+await fields['[data-food-search]'].onsubmit({preventDefault(){}});
+const firstFive=out.innerHTML.split('<details')[0];
+for(const cut of ['breast','thigh','drumstick','wing'])assert.ok(firstFive.includes('Fried chicken '+cut));
+assert.ok(!firstFive.includes('Generic preparation 1'));
 globalThis.api=async()=>{throw Error('offline')};
 g226SearchFood('2026-12-19',{},item=>selected=item);
 await fields['[data-food-search]'].onsubmit({preventDefault(){}});

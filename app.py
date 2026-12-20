@@ -6309,18 +6309,79 @@ def gym_food_search_rows(payload, query=''):
              'pasta','wrap','burger','hamburger','vegetable','vegetables','potato','meatless','substitute',
              'imitation','frozen','restaurant','fast','food','with','sauce','gravy'}
 
+    preparation = {'fried','fry','grilled','roasted','boiled','cooked','baked','steamed','scrambled',
+                   'raw','stewed','breaded','coated','pan','deep','with','and','in','of','the','a','fresh'}
+    ingredients = requested - preparation
+    brands = {'kfc','popeyes','cracker','barrel','mcdonalds','wendys','tyson'}
+    generic_chicken = requested == {'fried','chicken'}
+
     def rank(name):
         words = tokens(name)
         found = set(words)
         extra = found - requested
         missing = requested - found
-        # A different main ingredient or composite dish should not outrank an exact match.
         head = set(tokens(name.split(',',1)[0]))
         exact = name_key(name) == name_key(query)
         penalties = extra & mixed
         score = (1000 if exact else 0) + 40 * len(requested & found) - 100 * len(missing)
         score += 20 * len(requested & head) - 28 * len(penalties) - 3 * len(extra)
-        return score, not missing and not penalties
+        descriptor = ' '.join(words)
+        special = bool(extra & {'giblets','giblet','liver','heart','gizzard','gizzards','neck','back','offal','bone','bones'})
+        special |= bool(re.search(r'\b(?:skin|breading|batter|flour) only\b|\bskin and breading\b',descriptor) and 'meat' not in found and not ('eaten' in found) and not (requested & {'skin','breading','batter','flour'}))
+        branded = bool(extra & brands)
+        if generic_chicken and not missing and not penalties and not special and not branded:
+            # Whole/unspecified portion first, then familiar cuts, without preferring giblets,
+            # skin-only, restaurant brands or plant-based substitutes.
+            cut = next((c for c in ('breast','thigh','drumstick','leg','wing') if c in found),None)
+            if not cut:
+                score += 350
+                if 'as to part' in descriptor and 'eaten' in found and 'not' not in found:
+                    score += 100
+                elif 'meat and skin' in descriptor:
+                    score += 30
+            else:
+                score += {'breast':200,'thigh':190,'drumstick':180,'leg':170,'wing':160}[cut]
+                if 'meat only' in descriptor:
+                    score += 20
+        if special or branded:
+            score -= 250
+        return score, not missing and not penalties and not special and not branded
+
+    def display_name(name):
+        # Keep the exact source description as name/usdaDescription. Only simplify
+        # known chicken entries, and never collapse different edible portions.
+        words = set(tokens(name))
+        d = ' '.join(tokens(name))
+        if not {'chicken','fried'} <= words or not rank(name)[1] or not generic_chicken:
+            # Non-chicken queries get a conservative exact food/preparation inversion;
+            # do not rename a composite food or discard a source qualifier.
+            normalized = name_key(name)
+            if normalized != tuple(tokens(name)) and len(normalized) == 2:
+                return ' '.join(normalized).capitalize()
+            return name
+        cut = next((c for c in ('breast','thigh','drumstick','leg','wing') if c in words),None)
+        label = 'Fried chicken' + (' '+cut if cut else '')
+        if 'meat only' in d:
+            return label+' (meat only)'
+        if 'not eaten' in d:
+            return label+' (skin/coating not eaten)'
+        if 'skin coating eaten' in d:
+            return label+' (skin/coating eaten)'
+        if 'meat and skin' in d:
+            if 'batter' in words:
+                return label+' (meat, skin & batter)'
+            if 'flour' in words:
+                return label+' (meat, skin & flour)'
+            return label+' (meat & skin)'
+        if 'coated' in words or 'breaded' in words:
+            if 'pre cooked' in d:
+                return label+' (coated, from pre-cooked)'
+            if 'from raw' in d:
+                return label+' (coated, from raw)'
+            return label+' (coated)'
+        if set(tokens(name)) == {'chicken','fried'}:
+            return label
+        return name
 
     rows = []
     if not isinstance(payload, dict) or not isinstance(payload.get('foods'), list):
@@ -6349,7 +6410,9 @@ def gym_food_search_rows(payload, query=''):
         name = food.get('description')
         if not isinstance(name, str) or not name.strip():
             continue
-        rows.append(dict(name=name[:100], protein=protein, kcal=kcal,
+        if ingredients and not ingredients.intersection(tokens(name)):
+            continue
+        rows.append(dict(name=name, protein=protein, kcal=kcal,
                          portion=100, source='USDA FoodData Central '+str(food.get('fdcId', '')), fdcId=food.get('fdcId')))
     if not wanted:
         return rows
@@ -6365,6 +6428,11 @@ def gym_food_search_rows(payload, query=''):
         if fid:
             seen_ids.add(fid)
         row['closeMatch'] = rank(row['name'])[1]
+        row['displayName'] = display_name(row['name'])
+        row['usdaDescription'] = row['name']
+        if generic_chicken and row['closeMatch']:
+            words = set(tokens(row['name']))
+            row['matchGroup'] = next((c for c in ('breast','thigh','drumstick','leg','wing') if c in words),'generic')
         result.append(row)
     # Keep additional results available, even when no close match exists.
     return result
