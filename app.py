@@ -2414,6 +2414,8 @@ def state():
     goal_strategy = [dict(r) for r in d.execute('SELECT * FROM goal_strategy')]
     achievement_unlocks = [dict(r) for r in d.execute('SELECT * FROM achievement_unlocks ORDER BY unlocked_at DESC')]
     shifts = {r['weekday']: r['shift'] for r in d.execute('SELECT * FROM week_shifts')}
+    life_shift_ensure(d, todo_life_today())
+    d.commit()
     profile = {r['key']: r['value'] for r in d.execute('SELECT * FROM study_profile')}
     rdone = [f"{r['day']}|{r['activity']}" for r in d.execute('SELECT day, activity FROM routine_done')]
     careers = [dict(r) for r in d.execute('SELECT * FROM careers')]
@@ -3767,6 +3769,19 @@ def recovery_sync():
         warnings.append('rest_profile_unavailable')
         logger.warning('Recovery sync could not read REST profile: %s', exc)
 
+    # Dated schedule is authoritative for the elapsed week, even on older clients.
+    try:
+        schedule = life_shift_ensure(d, todo_life_today())
+        today_iso = todo_life_today()
+        for key, value in schedule.items():
+            if key.startswith('life_shift_date_') and key[-10:] < today_iso and value == 'descanso' and schedule.get('life_shift_unrest_'+key[-10:]) != '1':
+                rest_days.add(key[-10:])
+        d.commit()
+    except Exception as exc:
+        d.rollback()
+        warnings.append('dated_schedule_unavailable')
+        logger.warning('Could not read dated schedule: %s', exc)
+
     # V206: retroactively neutralize existing open Recovery records for archived REST dates.
     # Those dates are intentional rest and must never remain pending debt.
     try:
@@ -4025,6 +4040,8 @@ def recovery_unrest_day():
         d.execute("""INSERT INTO study_profile (key,value) VALUES (?,?)
                      ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
                   ('life_rest_history_dates', json.dumps(history, ensure_ascii=False)))
+        if life_shift_resolve(life_shift_profile(d), day) == 'descanso':
+            life_shift_put(d, 'life_shift_unrest_'+day, '1')
         d.execute("""UPDATE habit_recoveries
                      SET status='pending',added_to_day='',updated_at=?
                      WHERE original_day=? AND status='rest_exempt'""",
@@ -4299,78 +4316,124 @@ def goal_strategy_save():
     return jsonify(ok=True)
 
 
+# Dated Life schedule: the weekly template is only the initial seed.
+LIFE_SHIFT_ALLOWED = {'7-16', '8-17', '9-18', '10-19', '12-21', 'sabado', 'sabado11', 'libre', 'descanso'}
+
+
+def life_shift_profile(d):
+    return {r['key']: r['value'] for r in d.execute("SELECT key,value FROM study_profile WHERE key LIKE 'life_shift_%' OR key LIKE 'life_rest_%'")}
+
+
+def life_shift_put(d, key, value):
+    d.execute("INSERT INTO study_profile (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+
+def life_shift_resolve(profile, day):
+    """Known schedule only. Never infer a pre-migration weekday from today's template."""
+    try:
+        target = date.fromisoformat(day)
+        seed = json.loads(profile.get('life_shift_seed', '{}'))
+        if day < seed['start']:
+            return None
+        if profile.get('life_shift_unrest_'+day) == '1':
+            return 'libre'
+        wd = target.weekday()
+        choices = [(k[-10:], v) for k, v in profile.items() if k.startswith('life_shift_date_')
+                   and k[-10:] <= day and v in LIFE_SHIFT_ALLOWED and date.fromisoformat(k[-10:]).weekday() == wd]
+        return max(choices)[1] if choices else seed['defaults'].get(str(wd), 'libre')
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def life_shift_ensure(d, today):
+    """Persist the seed once and materialize elapsed dates, including offline weeks."""
+    profile = life_shift_profile(d)
+    if 'life_shift_seed' not in profile:
+        defaults = {str(r['weekday']): r['shift'] for r in d.execute('SELECT weekday,shift FROM week_shifts')}
+        seed = {'start': today, 'defaults': defaults}
+        d.execute("INSERT INTO study_profile (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING", ('life_shift_seed', json.dumps(seed)))
+        # Retain only historical rests supported by an explicit legacy interval.
+        try:
+            history = set(json.loads(profile.get('life_rest_history_dates', '[]')))
+        except (TypeError, ValueError):
+            history = set()
+        for wd, value in defaults.items():
+            if value != 'descanso':
+                continue
+            try:
+                cursor = date.fromisoformat(profile.get('life_rest_since_'+wd, ''))
+            except (ValueError, TypeError):
+                continue
+            end = date.fromisoformat(today)
+            while cursor < end:
+                if cursor.weekday() == int(wd):
+                    history.add(cursor.isoformat())
+                cursor += timedelta(days=1)
+        if history:
+            life_shift_put(d, 'life_rest_history_dates', json.dumps(sorted(history)))
+        profile = life_shift_profile(d)
+    seed = json.loads(profile['life_shift_seed'])
+    cursor = date.fromisoformat(profile.get('life_shift_closed_through', seed['start']))
+    if 'life_shift_closed_through' in profile:
+        cursor += timedelta(days=1)
+    end = date.fromisoformat(today)
+    while cursor < end:
+        iso = cursor.isoformat()
+        key = 'life_shift_date_'+iso
+        value = life_shift_resolve(profile, iso)
+        if key not in profile and value is not None:
+            d.execute("INSERT INTO study_profile (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING", (key, value))
+            profile[key] = value
+        cursor += timedelta(days=1)
+    if end > date.fromisoformat(seed['start']):
+        life_shift_put(d, 'life_shift_closed_through', (end-timedelta(days=1)).isoformat())
+    return life_shift_profile(d)
+
+
 @app.post('/api/shift')
 def shift():
-    """Update a recurring weekday shift without rewriting its past.
-
-    V208 records the start of each recurring REST period. When REST ends, every
-    elapsed date in that period is archived as a neutral REST date before the
-    new schedule is applied. This prevents future Recovery syncs from treating
-    formerly-resting dates as missed obligations.
-    """
+    """Change an exact upcoming date. Past days cannot be rewritten here."""
     j = request.json or {}
     try:
         weekday = int(j['weekday'])
     except (KeyError, TypeError, ValueError):
         return jsonify(error='Invalid weekday'), 400
-    if weekday < 0 or weekday > 6:
-        return jsonify(error='Invalid weekday'), 400
-    next_shift = str(j.get('shift') or 'libre')
-    allowed = {'7-16', '8-17', '9-18', '10-19', '12-21', 'sabado', 'sabado11', 'libre', 'descanso'}
-    if next_shift not in allowed:
+    next_shift = str(j.get('shift') or '')
+    if weekday not in range(7) or next_shift not in LIFE_SHIFT_ALLOWED:
         return jsonify(error='Invalid shift'), 400
-
-    d = db()
-    old_row = d.execute('SELECT shift FROM week_shifts WHERE weekday=?', (weekday,)).fetchone()
-    old_shift = str(old_row['shift']) if old_row else 'libre'
-    today = datetime.now(timezone(timedelta(hours=-5))).date()
-    now = datetime.now().isoformat(timespec='seconds')
-    since_key = f'life_rest_since_{weekday}'
-
+    today = todo_life_today()
+    now = date.fromisoformat(today)
+    # Sunday edits the upcoming Monday–Sunday; otherwise use the next occurrence.
+    start = now + timedelta(days=1) if now.weekday() == 6 else now
     try:
-        since_row = d.execute('SELECT value FROM study_profile WHERE key=?', (since_key,)).fetchone()
-        since = str(since_row['value'] or '')[:10] if since_row else ''
-
-        # Entering REST starts a new protected interval from the date of change.
-        if next_shift == 'descanso' and old_shift != 'descanso':
-            d.execute("""INSERT INTO study_profile (key,value) VALUES (?,?)
-                         ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
-                      (since_key, today.isoformat()))
-
-        # Leaving REST archives every elapsed weekday from the recorded start
-        # through yesterday. Today is not archived: the new shift applies today.
-        elif old_shift == 'descanso' and next_shift != 'descanso':
-            if since:
+        target = date.fromisoformat(j.get('day') or (start+timedelta(days=(weekday-start.weekday())%7)).isoformat())
+    except (TypeError, ValueError):
+        return jsonify(error='Invalid date'), 400
+    if target.weekday() != weekday or not start <= target <= start+timedelta(days=6):
+        return jsonify(error='Only the displayed upcoming work week can be edited'), 400
+    day = target.isoformat()
+    d = db()
+    try:
+        profile = life_shift_ensure(d, today)
+        prev = life_shift_resolve(profile, day)
+        life_shift_put(d, 'life_shift_date_'+day, next_shift)
+        d.execute('DELETE FROM study_profile WHERE key=?', ('life_shift_unrest_'+day,))
+        # Explicit future REST protection can be removed by choosing work/day off
+        # for that SAME date only. Never touch an earlier date or its marks.
+        if next_shift != 'descanso':
+            for key in ('life_rest_dates','life_rest_history_dates'):
                 try:
-                    cursor = date.fromisoformat(since)
-                    while cursor < today:
-                        if cursor.weekday() == weekday:
-                            history_row = d.execute("SELECT value FROM study_profile WHERE key='life_rest_history_dates'").fetchone()
-                            try:
-                                history = json.loads(history_row['value'] or '[]') if history_row else []
-                            except Exception:
-                                history = []
-                            history = {str(x)[:10] for x in history if x}
-                            history.add(cursor.isoformat())
-                            d.execute("""INSERT INTO study_profile (key,value) VALUES ('life_rest_history_dates',?)
-                                         ON CONFLICT(key) DO UPDATE SET value=excluded.value""",
-                                      (json.dumps(sorted(history), ensure_ascii=False),))
-                            d.execute("""UPDATE habit_recoveries
-                                         SET status='rest_exempt',added_to_day='',updated_at=?
-                                         WHERE original_day=? AND status IN ('pending','scheduled')""",
-                                      (now, cursor.isoformat()))
-                        cursor += timedelta(days=1)
-                except ValueError:
-                    logger.warning('Invalid REST start date for weekday %s: %r', weekday, since)
-            d.execute('DELETE FROM study_profile WHERE key=?', (since_key,))
-
-        d.execute('INSERT OR REPLACE INTO week_shifts VALUES (?,?)', (weekday, next_shift))
+                    dates = json.loads(profile.get(key, '[]'))
+                    if day in dates:
+                        life_shift_put(d, key, json.dumps([x for x in dates if x != day]))
+                except (ValueError, TypeError):
+                    pass
+            d.execute("UPDATE habit_recoveries SET status='pending',added_to_day='',updated_at=? WHERE original_day=? AND status='rest_exempt'", (datetime.now().isoformat(timespec='seconds'), day))
         d.commit()
     except Exception:
         d.rollback()
         raise
-    return jsonify(ok=True, previous_shift=old_shift, shift=next_shift,
-                   rest_period_started=(today.isoformat() if next_shift == 'descanso' and old_shift != 'descanso' else None))
+    return jsonify(ok=True, day=day, previous_shift=prev, shift=next_shift)
 
 
 @app.post('/api/career/new')

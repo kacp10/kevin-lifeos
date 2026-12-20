@@ -1879,7 +1879,7 @@ const EXERCISE_DB = {
   preacher:      { n:'Preacher Curl', m:'Biceps', img:'Preacher_Curl', grp:'biceps', eq:'EZ bar', mode:'weight_reps', step:2.5 },
   cable_curl2:   { n:'Cable Curl', m:'Biceps', img:'High_Cable_Curls', grp:'biceps', eq:'Cable', mode:'weight_reps', step:2.5 },
   incline_curl:  { n:'Incline Dumbbell Curl', m:'Biceps', img:'Incline_Dumbbell_Curl', grp:'biceps', eq:'Dumbbell', mode:'weight_reps', step:1 },
-  reverse_curl:  { n:'Reverse Curl', m:'Biceps / Forearms', img:'Reverse_Barbell_Curl', grp:'biceps', eq:'Barbell', mode:'weight_reps', step:2.5 },
+  reverse_curl:  { n:'Reverse Curl', m:'Forearms / Biceps', img:'Reverse_Barbell_Curl', grp:'forearms', eq:'Barbell', mode:'weight_reps', step:2.5 },
   spider_curl:   { n:'Spider Curl', m:'Biceps', img:'Preacher_Curl', grp:'biceps', eq:'Dumbbell', mode:'weight_reps', step:1 },
 
   squat:         { n:'Barbell Squat', m:'Quads / Glutes', img:'Barbell_Squat', grp:'quads', eq:'Barbell', mode:'weight_reps', step:5 },
@@ -2278,14 +2278,19 @@ function renderWorkout() {
   if(sel && sel.dataset.planMode!==planMode+":"+todayWd){ let opts=`<option value="today">Today · ${esc(workoutPlan[todayWd].title.replace(/^\S+\s/,''))}</option>`; [1,2,3,4,5].forEach(w=>opts+=`<option value="${w}">${esc(workoutPlan[w].title.replace(/^\S+\s/,''))}</option>`); opts+=`<option value="rest">Rest day</option>`; sel.innerHTML=opts; sel.dataset.ready='1'; sel.dataset.planMode=planMode+":"+todayWd; sel.value=GYM_PLAN_SEL||'today'; if(!sel.dataset.bound){sel.dataset.bound='1';sel.addEventListener('change',()=>{GYM_PLAN_SEL=sel.value;renderWorkout();});} }
   let wd=(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')?todayWd:(GYM_PLAN_SEL==='rest'?0:+GYM_PLAN_SEL), plan=workoutPlan[wd]||workoutPlan[0];
   const titleEl=document.getElementById('workoutTitle'); if(titleEl){const today=GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today';const iconMap={'💪':'biceps-flexed','🦾':'dumbbell','🦵':'footprints','🎯':'target','🔥':'flame','⚡':'zap','🏴':'flag','🌿':'leaf'};titleEl.innerHTML=hunterInternalIcon(iconMap[plan.title.split(' ')[0]]||'flame')+' '+esc((today?'Today · ':'')+plan.title.replace(/^\S+\s/,''));}
+  G227_SMART_RENDER=null;
   if(plan.rest){ box.innerHTML=`<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p><b>Rest day.</b> Recovery is part of the training arc.</p><p class="hint">Walk, mobility or gentle stretching only.</p>${gym227Weekend(hoyLocal())?`<button type="button" class="btn-mini" data-g225-cycle>${hunterInternalIcon('refresh-cw')} Make-up workout</button>`:''}</div>`; return; }
   const prefs=gymTimerPrefs(), block=gymBlockState();
   const blockLabel=block.deloadActive?`Deload until ${block.deloadUntil.slice(5)}`:`Block ${(+getGymPrefs().blockNumber||1)} · Week ${block.weeks}/${block.length}`;
   const toolbar=`<div class="gym-hunter-bar"><span>${hunterInternalIcon('layers')} TRAINING SYSTEM</span><button data-gym-timer-settings title="Timer settings">?</button><button class="gym-block-pill ${block.due?'due':''}" data-gym-block-review title="Review training block">${blockLabel}${block.due?' · Review':''}</button><small>${Object.keys(EXERCISE_DB).length} illustrated exercises · adaptive metrics</small><button data-g225-cycle title="Training cycle settings">${hunterInternalIcon('refresh-cw')} Cycle</button></div>`;
   const banner=makeup&&wd===makeup.slot?`<div class="workout-banner">${hunterInternalIcon('calendar-clock')} <b>Make-up workout</b> · Recovering ${esc(makeup.original)} · Log sets today</div>`:wd!==todayWd?`<div class="workout-banner">📅 Viewing <b>${plan.title.replace(/^\S+\s/,'')}</b>. New sets are saved to today.</div>`:'';
-  let allDone=true;
-  box.innerHTML=toolbar+banner+plan.list.map(([origId,baseSets,reps,rest])=>{
-    const origEx=EXERCISE_DB[origId]; if(!origEx)return''; const id=effectiveExId(wd,origId), ex=EXERCISE_DB[id]||origEx, normalSets=effectiveSetCount(wd,origId,baseSets), sets=block.deloadActive?Math.max(1,Math.ceil(normalSets*.6)):normalSets, today=gymSetsFor(id,hoyLocal()), last=gymLastSession(id), sug=gymSuggest(id,reps), prog=gymProgression(id), trend=gymTrend(id), done=today.length>=sets; if(!done)allDone=false;
+  const smart=(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')?g227smartCurrent(wd,plan,block):null;
+  G227_SMART_RENDER=smart;
+  const overlay=smart&&(smart.active);
+  const list=overlay?smart.items.map(x=>[x.orig,x.count,x.reps,x.rest]):plan.list;
+  let allDone=list.length>0;
+  box.innerHTML=toolbar+banner+(smart?g227smartBar(smart):'')+list.map(([origId,baseSets,reps,rest])=>{
+    const origEx=EXERCISE_DB[origId]; if(!origEx)return''; const id=overlay?smart.items.find(x=>x.orig===origId).id:effectiveExId(wd,origId), ex=EXERCISE_DB[id]||origEx, normalSets=effectiveSetCount(wd,origId,baseSets), sets=overlay?baseSets:block.deloadActive?Math.max(1,Math.ceil(normalSets*.6)):normalSets, today=gymSetsFor(id,hoyLocal()), last=gymLastSession(id), sug=gymSuggest(id,reps), prog=gymProgression(id), trend=gymTrend(id), done=today.length>=sets; if(!done)allDone=false;
     const swapped=id!==origId, sessionsCount=new Set((S.gym_sets||[]).filter(s=>s.exercise===id).map(s=>s.date)).size, suggestVariation=!swapped&&sessionsCount>=8&&altsFor(id).length>0&&(!trend||trend.cls!=='ok');
     let rows=(S.gym_sets||[]).filter(s=>s.exercise===id&&s.date===hoyLocal()&&s.set_type==='warmup').map(s=>`<div class="set-row set-done"><span class="set-n">Warm-up</span><span class="set-val">${formatGymSet(id,s)}</span><button class="set-undo" data-undo="${s.id}" aria-label="Undo warm-up">${hunterInternalIcon('x')}</button></div>`).join(''); const shown=Math.max(sets,today.length);
     for(let i=0;i<shown;i++){
@@ -2294,8 +2299,8 @@ function renderWorkout() {
       else rows+=`<div class="set-row set-upcoming"><span class="set-n">Set ${i+1}</span><span class="set-val mut">target ${targetLabel(id,reps)}</span></div>`;
     }
     if(today.length>=shown)rows+=gymInputRow(id,shown,today[today.length-1]?.weight||'', '', true);
-    const canRemove=sets>Math.max(1,today.length), ctrl=`<div class="set-ctrl">${canRemove?`<button class="set-adj" data-adj="-1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">− Set</button>`:'<span></span>'}<button class="set-adj" data-adj="1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">+ Set</button></div>`;
-    return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-g225-ex="${id}" aria-label="Exercise details" title="Exercise details">ⓘ</button><button class="replace-btn" data-replace="${origId}" data-wd="${wd}" aria-label="Replace exercise" title="Replace exercise">${hunterInternalIcon('refresh-cw')}</button>${swapped?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}" aria-label="Restore original exercise" title="Restore original exercise">${hunterInternalIcon('undo-2')}</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}<div class="ex-suggest">${hunterInternalIcon('target')} ${sug.text}</div>${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${suggestVariation?`<div class="ex-variation">Variation recommended · <button type="button" class="link-like" data-replace="${origId}" data-wd="${wd}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
+    const canRemove=sets>Math.max(1,today.length), ctrl=overlay?'':`<div class="set-ctrl">${canRemove?`<button class="set-adj" data-adj="-1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">− Set</button>`:'<span></span>'}<button class="set-adj" data-adj="1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">+ Set</button></div>`;
+    return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-g225-ex="${id}" aria-label="Exercise details" title="Exercise details">ⓘ</button>${overlay?'':`<button class="replace-btn" data-replace="${origId}" data-wd="${wd}" aria-label="Replace exercise" title="Replace exercise">${hunterInternalIcon('refresh-cw')}</button>`}${swapped&&!overlay?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}" aria-label="Restore original exercise" title="Restore original exercise">${hunterInternalIcon('undo-2')}</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}<div class="ex-suggest">${hunterInternalIcon('target')} ${sug.text}</div>${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${!overlay&&suggestVariation?`<div class="ex-variation">Variation recommended · <button type="button" class="link-like" data-replace="${origId}" data-wd="${wd}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
   }).join('');
   if(allDone&&(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')&&wd===todayWd&&GYM_CELEBRATED_DATE!==hoyLocal()&&!gymCelebratedToday()){GYM_CELEBRATED_DATE=hoyLocal();markGymCelebratedToday().catch(()=>{GYM_CELEBRATED_DATE=null;toast('Could not save the training cycle. Reopen Gym to retry.','warn');});showWorkoutCelebration();}
 }
@@ -2868,14 +2873,20 @@ document.getElementById('gymGoal')?.addEventListener('click', async (e) => {
     const g = getGym();
     const b = g.baseline || {};
     const r = await modal({ icon: '📍', title: 'Starting measurements',
-      text: 'This is your fixed reference point — every "vs start" comparison uses this. Only edit it to correct a mistake.',
+      text: 'This is your fixed reference point — every "vs start" comparison uses this. Only edit it to correct a mistake.' + ((g.baselineCorrections||[]).length ? `<details><summary>Correction history · ${g.baselineCorrections.length}</summary>${g.baselineCorrections.slice().reverse().map(x=>`<p><b>${esc(x.at?.slice(0,10)||'')}</b> · ${esc(x.reason)}<br>${MEASURES.filter(m=>x.before?.[m.key]!==x.after?.[m.key]).map(m=>esc(m.label)+': '+esc(x.before?.[m.key]??'—')+' → '+esc(x.after?.[m.key]??'—')).join(' · ')}</p>`).join('')}</details>` : ''),
       fields: MEASURES.map(m => ({ type: 'number', min: 0, label: `${m.label} (${m.unit})`, value: b[m.key] ?? '' })),
-      okText: 'Save' });
+      okText: 'Review correction' });
     if (!r) return;
     const nb = { date: b.date || g.start || hoyLocal() };
-    MEASURES.forEach((m, i) => { const raw = String(r[i] ?? '').trim(); if (raw !== '') nb[m.key] = +raw.replace(/[^0-9.]/g, '') || 0; });
-    g.baseline = nb;
-    await saveGym(g);
+    MEASURES.forEach((m, i) => { const raw = String(r[i] ?? '').trim(); if (raw !== '') nb[m.key] = Number(raw.replace(',','.')); else if(b[m.key]!=null)nb[m.key]=b[m.key]; });
+    if(Object.keys(nb).filter(k=>k!=='date').some(k=>!Number.isFinite(nb[k])||nb[k]<=0)){toast('Enter positive measurements');return;}
+    if(JSON.stringify(nb)===JSON.stringify(b))return;
+    const correction=await modal({title:'Confirm starting point correction',text:'Original values will be retained in correction history.',fields:[{type:'text',label:'Reason for correction',value:''}],okText:'Confirm correction'});
+    const reason=String(correction?.[0]||'').trim();if(!reason)return;
+    const fresh=getGym();if(JSON.stringify(fresh.baseline||{})!==JSON.stringify(b)){toast('Starting point changed. Reopen to review.');return;}
+    fresh.baselineCorrections=[...(fresh.baselineCorrections||[]),{at:new Date().toISOString(),reason,before:{...b},after:{...nb}}];
+    fresh.baseline=nb;
+    await saveGym(fresh);
     toast('📍 Starting point updated');
     load();
   }
@@ -5325,7 +5336,7 @@ function lifeRestHistoryDates() {
   const confirmedLegacy = ['2026-11-07','2026-11-08','2026-11-14','2026-11-15','2026-11-16','2026-11-21'];
   try {
     const raw = JSON.parse((S.profile || {}).life_rest_history_dates || '[]');
-    return new Set([...(Array.isArray(raw) ? raw : []), ...confirmedLegacy]);
+    return new Set([...(Array.isArray(raw) ? raw : []), ...confirmedLegacy, ...(S.habit_recoveries||[]).filter(x=>x.status==='rest_exempt'&&(!lifeShiftSeed()||x.original_day<lifeShiftSeed().start)).map(x=>x.original_day)]);
   } catch { return new Set(confirmedLegacy); }
 }
 // REST has two scopes: a one-off protected date and a recurring weekday
@@ -5337,15 +5348,38 @@ function lifeWeekdayFromISO(iso) {
   if (!Number.isFinite(d.getTime())) return null;
   return (d.getDay() + 6) % 7; // Monday=0, matching S.shifts and DIAS
 }
+function lifeShiftSeed(){
+  try{const seed=JSON.parse(S.profile?.life_shift_seed||'null');return seed&&typeof seed.start==='string'?seed:null;}catch{return null;}
+}
+let lifeShiftIndexProfile=null,lifeShiftIndex=[];
+function lifeDatedShift(iso){
+  const day=String(iso||'').slice(0,10),wd=lifeWeekdayFromISO(day),seed=lifeShiftSeed();
+  if(wd===null)return null;
+  if(!seed)return day>=hoyLocal()?((S.shifts||{})[wd]||'libre'):null;
+  if(day<seed.start)return null;
+  if(S.profile?.['life_shift_unrest_'+day]==='1')return 'libre';
+  if(lifeShiftIndexProfile!==S.profile){
+    lifeShiftIndexProfile=S.profile;lifeShiftIndex=Array.from({length:7},()=>[]);
+    for(const k of Object.keys(S.profile||{})){if(!k.startsWith('life_shift_date_')||!SHIFTS[S.profile[k]])continue;const iso=k.slice(-10),w=lifeWeekdayFromISO(iso);if(w!==null)lifeShiftIndex[w].push(iso);}
+    for(const dates of lifeShiftIndex)dates.sort();
+  }
+  const dates=lifeShiftIndex[wd];let lo=0,hi=dates.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=day)lo=mid+1;else hi=mid;}
+  return lo?S.profile['life_shift_date_'+dates[lo-1]]:(seed.defaults?.[wd]||'libre');
+}
+function lifeShiftForDate(iso){return isLifeRestDate(iso)?'descanso':lifeDatedShift(iso);}
+function lifeWorkDateForWeekday(wd,today=hoyLocal()){
+  const d=new Date(today+'T12:00:00');
+  if(d.getDay()===0)d.setDate(d.getDate()+1);
+  const current=(d.getDay()+6)%7;
+  d.setDate(d.getDate()+((Number(wd)-current+7)%7));
+  return localISO(d);
+}
 function isLifeRestDate(iso) {
   const day = String(iso || '').slice(0, 10);
   if (!day) return false;
-  // V207: archived historical REST dates remain neutral after the weekly shift changes.
-  // They must be consulted by Habit streaks, Recovery visibility, and other consumers
-  // of this shared REST predicate, not only by Recovery's expected-mission scan.
   if (lifeRestDates().has(day) || lifeRestHistoryDates().has(day)) return true;
-  const weekday = lifeWeekdayFromISO(day);
-  return weekday !== null && String((S.shifts || {})[weekday] || 'libre') === 'descanso';
+  return lifeDatedShift(day)==='descanso';
 }
 async function saveLifeRestDate(iso) {
   if (!iso) return;
@@ -5363,21 +5397,11 @@ async function removeLifeRestDate(iso) {
   if (!iso) return;
   const r=await api('/api/recovery/unrest-day',{body:{day:iso}});
   const dates=Array.isArray(r.rest_days)?r.rest_days:[];
-  if(S.profile) S.profile.life_rest_dates=JSON.stringify(dates);
+  if(S.profile){S.profile.life_rest_dates=JSON.stringify(dates);S.profile.life_rest_history_dates=JSON.stringify([...lifeRestHistoryDates()].filter(x=>x!==iso));if(lifeDatedShift(iso)==='descanso')S.profile['life_shift_unrest_'+iso]='1';}
   recoverySyncedFor='';
   recoverySyncFailedFor='';
 }
-function nextVisibleDateForWeekday(wd) {
-  const pick = document.getElementById('dayPick');
-  if (pick) {
-    const option = [...pick.options].find(o => Number(String(o.value).split('|')[1]) === Number(wd));
-    if (option) return String(option.value).split('|')[0];
-  }
-  const d = new Date(); d.setHours(12,0,0,0);
-  const current = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() + ((Number(wd) - current + 7) % 7));
-  return localISO(d);
-}
+function nextVisibleDateForWeekday(wd) { return lifeWorkDateForWeekday(wd); }
 // Calcula días consecutivos de un hábito hasta hoy (o hasta ayer si hoy aún no se marca)
 function rachaHabito(habitId, marks, extraSkipDays = []) {
   let streak = 0;
@@ -5510,6 +5534,7 @@ function renderHabitos() {
     <button class="habit-month-current" data-habit-current-month ${isCurrent ? 'disabled' : ''}>${isCurrent ? 'Current month' : 'Return to current'}</button>
     <button class="habit-month-nav-btn" data-habit-month-move="1" aria-label="Next month" ${isCurrent ? 'disabled' : ''}>›</button>
     ${closed ? `<span class="habit-month-state closed">${hunterInternalIcon('circle-check')} Closed at ${pct(Number(closed.pct || 0))}</span>` : (ym < currentYm ? `<span class="habit-month-state pending">${hunterInternalIcon('triangle-alert')} Pending close</span>` : '')}
+    ${lifeShiftSeed() && ym <= lifeShiftSeed().start.slice(0,7) ? '<span class="habit-month-state pending" title="Some older work shifts were not recorded by date. Only known REST protections are excluded.">Legacy schedule incomplete</span>' : ''}
     ${unclosed && unclosed !== ym ? `<button class="habit-unclosed-jump" data-habit-jump-month="${unclosed}">${hunterInternalIcon('triangle-alert')} Close ${esc(habitMonthLabel(unclosed))}</button>` : ''}`;
 
   const marks = new Set(S.marks || []);
@@ -7563,8 +7588,8 @@ function expectedRecoveryMissions(scanDays=7) {
   const hiddenWeek=new Set(S.routine_hidden||[]), hiddenDay=new Set(S.routine_hidden_day||[]);
   for(let n=1;n<=scanDays;n++){
     const iso=daysAgoISO(n), wd=weekdayFromISO(iso);
-    const weekly=(S.shifts||{})[wd]||'libre';
-    const shiftKey=isLifeRestDate(iso)?'descanso':weekly;
+    const shiftKey=lifeShiftForDate(iso);
+    if(!shiftKey)continue; // legacy shift unknown: preserve existing missions, never invent new ones
     if(shiftKey==='descanso'||lifeRestHistoryDates().has(iso)) continue;
     const plan=actividadesDelDia(wd,shiftKey,iso);
     if(plan.rest) continue;
@@ -7659,15 +7684,16 @@ async function openPendingMissions(){
 function renderLife() {
   mountGiftButtons();
   const studioButton=document.getElementById("manageLifeActivitiesBtn");if(studioButton)studioButton.innerHTML=hunterInternalIcon("calendar-days")+" Activity Studio";
-  const sh = S.shifts || {};
   const pf = S.profile || {};
   // 1. Grid de turnos
-  $('#shiftGrid').innerHTML = DIAS.map((d, wd) =>
-    `<div class="shift-day"><label>${d}</label>
-      <select data-wd="${wd}">
+  $('#shiftGrid').innerHTML = DIAS.map((d, wd) => {
+    const iso=lifeWorkDateForWeekday(wd),shift=lifeShiftForDate(iso)||'libre';
+    return `<div class="shift-day"><label>${d} · ${iso.slice(8)}/${iso.slice(5,7)}</label>
+      <select data-wd="${wd}" data-date="${iso}" aria-label="${d} ${iso}">
         ${Object.entries(SHIFTS).map(([k, v]) =>
-          `<option value="${k}" ${(sh[wd] || 'libre') === k ? 'selected' : ''}>${v.label}</option>`).join('')}
-      </select></div>`).join('');
+          `<option value="${k}" ${shift === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+      </select></div>`;
+  }).join('');
   // 2. Selector de día (próximos 7 días desde HOY, según la fecha local del navegador)
   const pick = $('#dayPick');
   const prev = pick.value;                 // conservar selección si el usuario eligió otro día
@@ -7913,7 +7939,7 @@ document.addEventListener('click', async (e) => {
       routine: ['✓', 'Today', 'Choose a date, complete the activities you actually do and add or schedule anything extra. Life keeps its existing links with Habits.'],
       careers: ['🗺', 'Career paths', 'Each career moves through Fundamentals, Intermediate, Projects and Professional. Courses keep their own progress and platform. You decide when a regular career stage is conquered; completing a course does not advance it automatically. English is different: CEFR assessment evidence drives mastery, while practice days measure discipline.'],
       skills: ['⚔', 'Hunter Skill Academy', 'Practice one real-world skill at a time. Course skills still remain connected to finished courses and Hunter Profile.'],
-      workweek: ['🗓', 'Work week', 'Set your normal shift for each weekday. When a Monday–Friday day is marked Rest, the nearest visible date is also saved as an exceptional rest day, so it does not break Habit streaks or lower the monthly completion denominator.']
+      workweek: ['🗓', 'Work week', 'Each shift is saved for the date shown. On Sunday, plan Monday–Sunday of the next week. Later weeks inherit your last shift for that weekday until edited. Past dates cannot be changed here. Rest is neutral; Day off keeps your normal habits active. Older dates without a recorded schedule cannot be verified automatically.']
     }[lifeHelp.dataset.lifeHelp];
     if (info) await modal({ icon:info[0], title:info[1], text:info[2], okText:'Got it' });
     return;
@@ -8139,7 +8165,7 @@ function actividadesDelDia(wd, shiftKey, iso='') {
   } else if (shiftKey === 'sabado' || shiftKey === 'sabado11') {
     if (englishFocused) acts.push({ t: '8:00', title: `English — ${ing}`, d: ingDesc, key: 'ingles' });
     const [si, sf] = sh.work || [10, 18];
-    acts.push({ t: `${si}:00`, title: '💼 WORK Saturday (locked)', d: 'Saturday shift. Gym and Habit pressure stay disabled, but your professional study route remains available.', work: true, key: 'work' });
+    acts.push({ t: `${si}:00`, title: '💼 WORK Saturday (locked)', d: 'Saturday shift. Gym is optional only as a make-up; your normal non-gym habits stay active.', work: true, key: 'work' });
     if (studyFocused.length) acts.push({ t: `${sf + 1}:00`, title: `Study: ${focoLabel}`, d: studyDesc, key: 'estudio' });
     acts.push({ t: 'Night', title: '📖 Read', d: 'Calm close — advance your book.', key: 'leer' });
     acts.push({ t: 'Night', title: '🧴 Skincare PM', d: 'Night routine: cleanse + serum + moisturizer.', key: 'skincare' });
@@ -8172,8 +8198,7 @@ function bloqueEstudio(pf) {
 // A restored item is never recreated as an "extra": its original key returns,
 // so English, Study, Gym, Reading and every linked progress flow remain intact.
 function missingDefaultActivitiesForDay(iso, wd) {
-  const weeklyShiftKey = (S.shifts || {})[wd] || 'libre';
-  const shiftKey = isLifeRestDate(iso) ? 'descanso' : weeklyShiftKey;
+  const shiftKey = lifeShiftForDate(iso) || 'libre';
   const plan = actividadesDelDia(wd, shiftKey, iso);
   const hiddenWeek = new Set(S.routine_hidden || []);
   const hiddenDay = new Set(S.routine_hidden_day || []);
@@ -8779,8 +8804,7 @@ async function giftCheck(button){
 
 
 function lifeRoutinePlan(iso,wd,overrides=null){
-  const weeklyShiftKey = (S.shifts || {})[wd] || 'libre';
-  const shiftKey = isLifeRestDate(iso) ? 'descanso' : weeklyShiftKey;
+  const shiftKey = lifeShiftForDate(iso) || 'libre';
   const { rest, acts, msg } = actividadesDelDia(wd, shiftKey, iso);
   // ocultar principales: por fecha exacta (puntual) o por weekday (recurrente)
   const hiddenWeek = new Set(S.routine_hidden || []);
@@ -8972,24 +8996,18 @@ function renderRoutineDay() {
 // listeners de Life
 document.addEventListener('change', async (e) => {
   if (e.target.matches('#shiftGrid select')) {
-    const select=e.target,wd=+select.dataset.wd,nextValue=select.value,previousValue=(S.shifts||{})[wd]||'libre';
-    const visibleIso=nextVisibleDateForWeekday(wd);
+    const select=e.target,wd=+select.dataset.wd,nextValue=select.value,visibleIso=select.dataset.date;
+    const previousValue=lifeShiftForDate(visibleIso)||'libre';
     select.disabled=true;
     try{
-      // Remove an old one-off REST before saving Day off/work, so REST cannot keep overriding it.
-      if(nextValue!=='descanso'&&visibleIso&&isLifeRestDate(visibleIso))await removeLifeRestDate(visibleIso);
-      await api('/api/shift',{body:{weekday:wd,shift:nextValue}});
-      if(nextValue==='descanso'){
-        await saveLifeRestDate(visibleIso);
-        toast(`🌿 Rest saved for ${DIAS[wd]}. It will not break Habit streaks.`);
-      }else{
-        toast(nextValue==='libre'?`📅 Day off saved for ${DIAS[wd]}. Your normal routine remains active.`:'📅 Shift updated.');
-      }
+      await api('/api/shift',{body:{weekday:wd,day:visibleIso,shift:nextValue}});
+      recoverySyncedFor='';
       await load();
+      toast(`Shift saved · ${visibleIso}. Past dates unchanged.`);
     }catch(err){
       select.value=previousValue;
       select.disabled=false;
-      toast(err.message||'Could not update this Life day. No routine change was applied.','err');
+      toast(err.message||'Could not update this Life day.','err');
     }
   } else if (e.target.matches('[data-career]')) {
     await api('/api/career', { body: { id: +e.target.dataset.career, field: e.target.dataset.f, value: e.target.value } });
@@ -9279,7 +9297,7 @@ document.addEventListener('click', async (e) => {
     const rawPick = $('#dayPick').value || '';
     const [iso, wdRaw] = rawPick.split('|');
     const wd = Number.isInteger(Number(wdRaw)) ? Number(wdRaw) : CUR_WD;
-    const sh = SHIFTS[(S.shifts || {})[wd] || 'libre'];
+    const sh = SHIFTS[lifeShiftForDate(iso)||'libre'];
     const sugerencia = (!sh || !sh.work) ? 'Free day — any time works'
       : `Free after ${sh.work[1] + 1}:00`;
     const missing = missingDefaultActivitiesForDay(iso, wd);

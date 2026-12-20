@@ -5574,3 +5574,14 @@ html.life-modal-scroll-locked body {
   .gift-person-row{grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
   .gift-person-row button{padding-inline:6px;font-size:.72rem}
 }
+
+/* Smart session controls: same dark controls, equal height and tracks. */
+.g227-smart{margin:10px 0 14px;padding:12px;border:1px solid rgba(160,150,205,.15);border-radius:12px}
+.g227-smart-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:10px}
+.g227-smart-row .g225-field{min-width:0;margin:0}
+.g227-smart-row select,.g227-smart-row button{box-sizing:border-box;width:100%;min-width:0;height:44px;min-height:44px;border-radius:9px;font:inherit}
+.g227-smart-row select{background:var(--bg,#151323);color:inherit;border:1px solid rgba(160,150,205,.22);padding:0 10px}
+.g227-smart-row button{white-space:normal;display:flex;align-items:center;justify-content:center;gap:6px}
+.g227-smart-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:.8rem}
+.g227-smart-meta span{flex:1 1 110px;color:inherit;opacity:.8}
+.g227-smart-meta button{min-height:36px}
