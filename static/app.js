@@ -2274,15 +2274,15 @@ function targetLabel(id, reps) { const m=exerciseMode(id); return (m==='duration
 function renderWorkout() {
   const box=document.getElementById('workoutBox'); if(!box)return;
   const sel=document.getElementById('workoutDay'), todayWd=gym225CycleSlot();
-  const workoutPlan=activeWorkoutPlan(), planMode=getGymPrefs().routineMode||'classic';
+  const workoutPlan=activeWorkoutPlan(), planMode=getGymPrefs().routineMode||'classic', makeup=gym227MakeupActive();
   if(sel && sel.dataset.planMode!==planMode+":"+todayWd){ let opts=`<option value="today">Today · ${esc(workoutPlan[todayWd].title.replace(/^\S+\s/,''))}</option>`; [1,2,3,4,5].forEach(w=>opts+=`<option value="${w}">${esc(workoutPlan[w].title.replace(/^\S+\s/,''))}</option>`); opts+=`<option value="rest">Rest day</option>`; sel.innerHTML=opts; sel.dataset.ready='1'; sel.dataset.planMode=planMode+":"+todayWd; sel.value=GYM_PLAN_SEL||'today'; if(!sel.dataset.bound){sel.dataset.bound='1';sel.addEventListener('change',()=>{GYM_PLAN_SEL=sel.value;renderWorkout();});} }
   let wd=(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')?todayWd:(GYM_PLAN_SEL==='rest'?0:+GYM_PLAN_SEL), plan=workoutPlan[wd]||workoutPlan[0];
   const titleEl=document.getElementById('workoutTitle'); if(titleEl){const today=GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today';const iconMap={'💪':'biceps-flexed','🦾':'dumbbell','🦵':'footprints','🎯':'target','🔥':'flame','⚡':'zap','🏴':'flag','🌿':'leaf'};titleEl.innerHTML=hunterInternalIcon(iconMap[plan.title.split(' ')[0]]||'flame')+' '+esc((today?'Today · ':'')+plan.title.replace(/^\S+\s/,''));}
-  if(plan.rest){ box.innerHTML=`<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p><b>Rest day.</b> Recovery is part of the training arc.</p><p class="hint">Walk, mobility or gentle stretching only.</p></div>`; return; }
+  if(plan.rest){ box.innerHTML=`<div class="rest-day"><div class="big">${hunterInternalIcon('leaf')}</div><p><b>Rest day.</b> Recovery is part of the training arc.</p><p class="hint">Walk, mobility or gentle stretching only.</p>${gym227Weekend(hoyLocal())?`<button type="button" class="btn-mini" data-g225-cycle>${hunterInternalIcon('refresh-cw')} Make-up workout</button>`:''}</div>`; return; }
   const prefs=gymTimerPrefs(), block=gymBlockState();
   const blockLabel=block.deloadActive?`Deload until ${block.deloadUntil.slice(5)}`:`Block ${(+getGymPrefs().blockNumber||1)} · Week ${block.weeks}/${block.length}`;
   const toolbar=`<div class="gym-hunter-bar"><span>${hunterInternalIcon('layers')} TRAINING SYSTEM</span><button data-gym-timer-settings title="Timer settings">?</button><button class="gym-block-pill ${block.due?'due':''}" data-gym-block-review title="Review training block">${blockLabel}${block.due?' · Review':''}</button><small>${Object.keys(EXERCISE_DB).length} illustrated exercises · adaptive metrics</small><button data-g225-cycle title="Training cycle settings">${hunterInternalIcon('refresh-cw')} Cycle</button></div>`;
-  const banner=wd!==todayWd?`<div class="workout-banner">📅 Viewing <b>${plan.title.replace(/^\S+\s/,'')}</b>. New sets are saved to today.</div>`:'';
+  const banner=makeup&&wd===makeup.slot?`<div class="workout-banner">${hunterInternalIcon('calendar-clock')} <b>Make-up workout</b> · Recovering ${esc(makeup.original)} · Log sets today</div>`:wd!==todayWd?`<div class="workout-banner">📅 Viewing <b>${plan.title.replace(/^\S+\s/,'')}</b>. New sets are saved to today.</div>`:'';
   let allDone=true;
   box.innerHTML=toolbar+banner+plan.list.map(([origId,baseSets,reps,rest])=>{
     const origEx=EXERCISE_DB[origId]; if(!origEx)return''; const id=effectiveExId(wd,origId), ex=EXERCISE_DB[id]||origEx, normalSets=effectiveSetCount(wd,origId,baseSets), sets=block.deloadActive?Math.max(1,Math.ceil(normalSets*.6)):normalSets, today=gymSetsFor(id,hoyLocal()), last=gymLastSession(id), sug=gymSuggest(id,reps), prog=gymProgression(id), trend=gymTrend(id), done=today.length>=sets; if(!done)allDone=false;
@@ -2297,7 +2297,7 @@ function renderWorkout() {
     const canRemove=sets>Math.max(1,today.length), ctrl=`<div class="set-ctrl">${canRemove?`<button class="set-adj" data-adj="-1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">− Set</button>`:'<span></span>'}<button class="set-adj" data-adj="1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">+ Set</button></div>`;
     return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-g225-ex="${id}" aria-label="Exercise details" title="Exercise details">ⓘ</button><button class="replace-btn" data-replace="${origId}" data-wd="${wd}" aria-label="Replace exercise" title="Replace exercise">${hunterInternalIcon('refresh-cw')}</button>${swapped?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}" aria-label="Restore original exercise" title="Restore original exercise">${hunterInternalIcon('undo-2')}</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}<div class="ex-suggest">${hunterInternalIcon('target')} ${sug.text}</div>${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${suggestVariation?`<div class="ex-variation">Variation recommended · <button type="button" class="link-like" data-replace="${origId}" data-wd="${wd}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
   }).join('');
-  if(allDone&&(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')&&wd===todayWd&&GYM_CELEBRATED_DATE!==hoyLocal()&&!gymCelebratedToday()){GYM_CELEBRATED_DATE=hoyLocal();markGymCelebratedToday().catch(()=>{});showWorkoutCelebration();}
+  if(allDone&&(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')&&wd===todayWd&&GYM_CELEBRATED_DATE!==hoyLocal()&&!gymCelebratedToday()){GYM_CELEBRATED_DATE=hoyLocal();markGymCelebratedToday().catch(()=>{GYM_CELEBRATED_DATE=null;toast('Could not save the training cycle. Reopen Gym to retry.','warn');});showWorkoutCelebration();}
 }
 
 function gymPplPromotionState({ignoreDeferred=false}={}) {
@@ -2391,11 +2391,12 @@ document.getElementById('workoutBox')?.addEventListener('click', async (e) => {
   const log=e.target.closest('[data-log]');
   if(log){
     const todayPlan=activeWorkoutPlan()[gym225CycleSlot()]; if(todayPlan&&todayPlan.rest){toast('Today is your rest day');return;}
-    const card=log.closest('.ex-card'), row=log.closest('.set-row'), mode=exerciseMode(log.dataset.log), wInput=row.querySelector('.set-w'), rInput=row.querySelector('.set-r');
+    if(!gym227MakeupLogAllowed(hoyLocal(),GYM_PLAN_SEL)){toast('Select Today — the authorized make-up workout.');return;}
+    const logDate=hoyLocal(), card=log.closest('.ex-card'), row=log.closest('.set-row'), mode=exerciseMode(log.dataset.log), wInput=row.querySelector('.set-w'), rInput=row.querySelector('.set-r');
     const w=parseFloat(String(wInput?.value||'0').replace(',','.'))||0, r=parseInt(rInput?.value,10)||0;
     if(r<=0){toast(mode==='duration'||mode==='duration_weight'?'Type the seconds first ⏱':'Type the reps first 💪');return;}
     const set_type=row.querySelector('.set-kind')?.value||'work'; if(!mode.startsWith('duration')&&r>40&&!confirm('Unusually high repetitions. Save for review?'))return; const rawRir=row.querySelector('.set-rir')?.value??'', rir=rawRir===''?null:Number(rawRir);if(rir!==null&&(!Number.isInteger(rir)||rir<0||rir>5)){toast('RIR: 0–5 or blank');return;}if(log.disabled)return;log.disabled=true;
-    try{await gym225EnsureCycle();await g226recordPlan();const res=await api('/api/gym/set',{quiet:true,body:{date:hoyLocal(),exercise:log.dataset.log,weight:w,reps:r,rir,set_type}});S.gym_sets=S.gym_sets||[];S.gym_sets.push({id:res.id,date:hoyLocal(),exercise:log.dataset.log,weight:w,reps:r,rir,set_type});const rest=+card.dataset.rest||60, planned=+card.dataset.plannedSets||1, completed=gymSetsFor(log.dataset.log,hoyLocal()).length;if(set_type==='warmup'){toast('Warm-up saved');}else if(gymTimerPrefs().autoRest&&completed<planned){startGymTimer(rest,'rest',log.dataset.log);toast(`Set ${completed} saved · Rest ${rest}s`);}else{stopGymTimer();toast(completed>=planned?'Exercise complete':'Set saved');}renderWorkout();renderGym();}
+    try{await gym225EnsureCycle();await g226recordPlan();if(logDate!==hoyLocal()||!gym227MakeupLogAllowed(logDate,GYM_PLAN_SEL)){toast('Workout changed. Refresh before logging.');return;}const res=await api('/api/gym/set',{quiet:true,body:{date:logDate,exercise:log.dataset.log,weight:w,reps:r,rir,set_type}});S.gym_sets=S.gym_sets||[];S.gym_sets.push({id:res.id,date:logDate,exercise:log.dataset.log,weight:w,reps:r,rir,set_type});const rest=+card.dataset.rest||60, planned=+card.dataset.plannedSets||1, completed=gymSetsFor(log.dataset.log,hoyLocal()).length;if(set_type==='warmup'){toast('Warm-up saved');}else if(gymTimerPrefs().autoRest&&completed<planned){startGymTimer(rest,'rest',log.dataset.log);toast(`Set ${completed} saved · Rest ${rest}s`);}else{stopGymTimer();toast(completed>=planned?'Exercise complete':'Set saved');}renderWorkout();renderGym();}
     catch{toast("Couldn't save that set right now.");}finally{log.disabled=false;}
     return;
   }
@@ -7601,6 +7602,7 @@ async function syncRecoveryMissions(force=false){
     if(Number(r.repaired_ghost_marks||0)>0) toast(`Repaired ${r.repaired_ghost_marks} legacy recovery mark${Number(r.repaired_ghost_marks)===1?'':'s'}.`);
     renderRecoverySummary();
     renderRoutineDay();
+    if(gym227Weekend(today)&&!gym227MakeupActive(today)&&(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today'))renderWorkout();
   }catch(err){
     console.warn('Recovery sync failed',err);
     if(recoverySyncFailedFor!==today){
@@ -9402,6 +9404,7 @@ document.addEventListener('click', async (e) => {
       }
     }
     if (recovery) {
+      const makeupError=gym227MakeupLifeError(recovery,day);if(makeupError){toast(makeupError,'warn');return;}
       // The activity-specific flow above has really been completed. Only now
       // mark the ORIGINAL Habit date and preserve today as the recovery date.
       const recoveryHabitIds=habitosDeActividad(recovery.activity, missionDay)

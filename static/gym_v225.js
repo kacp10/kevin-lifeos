@@ -54,10 +54,113 @@ function gym225RenderChart(){
  gymChart=new Chart(cv,{type:'line',data:{datasets:[{label:'Recorded '+m.label,data:points(rows),borderColor:gold,pointRadius:rows.map(x=>sig.flags.includes(x.date)?6:3),pointBackgroundColor:rows.map(x=>sig.flags.includes(x.date)?'#e58d65':gold),tension:0},{label:'Weekly average',data:points(weeks),borderColor:accent,borderDash:[5,4],pointRadius:3,tension:0}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},plugins:{legend:{labels:{color:mut}},tooltip:{callbacks:{title:items=>new Date(items[0].parsed.x).toISOString().slice(0,10),label:c=>`${c.dataset.label}: ${g225round(c.parsed.y,2)} ${m.unit}${c.raw.count?' (n='+c.raw.count+')':''}`}}},scales:{x:{type:'linear',ticks:{color:mut,maxTicksLimit:5,callback:v=>new Date(v).toISOString().slice(0,10)},grid:{display:false}},y:{ticks:{color:mut},grid:{color:'rgba(255,255,255,.06)'}}}}});
 }
 // Training cycle: no inference of a completed workout from legacy sets.
-function gym225CycleSlot(today=hoyLocal(),p=getGymPrefs(),sets=S.gym_sets||[]){const wd=new Date(today+'T12:00:00').getDay();if(wd===0||wd===6)return wd;if(p.cycle225Disabled)return wd;const c=p.cycle225,mode=p.routineMode||'classic';if(!c||c.mode!==mode||![1,2,3,4,5].includes(c.slot))return wd;if(!c.date||c.date>=today)return c.slot;const valid=Array.isArray(c.required)&&c.required.length&&c.required.every(x=>sets.filter(s=>s.date===c.date&&s.exercise===x.id&&s.set_type!=='warmup').length>=x.count);return valid?(c.slot%5)+1:c.slot;}
-async function gym225EnsureCycle(){const p=getGymPrefs(),slot=gym225CycleSlot(),mode=p.routineMode||'classic';if(p.cycle225Disabled||![1,2,3,4,5].includes(slot)||(GYM_PLAN_SEL!=null&&GYM_PLAN_SEL!=='today'))return;if(!p.cycle225||p.cycle225.mode!==mode||p.cycle225.slot!==slot){p.cycle225={mode,slot};await saveGymPrefs(p);}}
-function gym225RecordCycle(p){if(p.cycle225Disabled)return;const slot=gym225CycleSlot(),required=[...document.querySelectorAll('#workoutBox .ex-card')].map(x=>({id:x.dataset.ex,count:Number(x.dataset.plannedSets)}));if([1,2,3,4,5].includes(slot)&&required.length)p.cycle225={mode:p.routineMode||'classic',slot,date:hoyLocal(),required};}
-function gym225OpenCycle(){const p=getGymPrefs(),plan=activeWorkoutPlan(),slot=gym225CycleSlot(),upcoming=[1,2,3,4,5].includes(slot)?slot:gym225CycleSlot(g225shift(hoyLocal(),slot===6?2:1),p);const d=g225modal('Training cycle',`<p>Missed weekdays do not skip workouts. Complete the current plan to advance. Saturday and Sunday remain rest days. Historical sets are not changed.</p><label class="g225-field"><span>Mode</span><select name="mode"><option value="cycle" ${!p.cycle225Disabled?'selected':''}>Continue cycle</option><option value="weekday" ${p.cycle225Disabled?'selected':''}>Fixed weekdays (legacy)</option></select></label><label class="g225-field"><span>Next training slot</span><select name="slot">${[1,2,3,4,5].map(i=>`<option value="${i}" ${i===upcoming?'selected':''}>${esc(plan[i].title)}</option>`).join('')}</select></label><button class="m-ok" data-save>Save</button>`);d.body.querySelector('[data-save]').onclick=e=>g225busy(e.currentTarget,async()=>{const q=getGymPrefs();q.cycle225Disabled=d.body.querySelector('[name=mode]').value==='weekday';q.cycle225={mode:q.routineMode||'classic',slot:+d.body.querySelector('[name=slot]').value};await saveGymPrefs(q);GYM_PLAN_SEL='today';d.close();renderWorkout();});}
+// Weekend make-up permission is tied to a specific date, Life mission and plan slot.
+function gym227Day(date){return new Date(date+'T12:00:00').getDay();}
+function gym227Weekend(date){return [0,6].includes(gym227Day(date));}
+function gym227ValidSlot(slot){return [1,2,3,4,5].includes(slot);}
+function gym227MakeupRecord(date,p=getGymPrefs()){return p.makeup227?.[date]||null;}
+function gym227RequiredDone(required,date,sets=S.gym_sets||[]){
+ return Array.isArray(required)&&required.length>0&&required.every(x=>x.id&&Number.isInteger(x.count)&&x.count>0&&sets.filter(s=>s.date===date&&s.exercise===x.id&&s.set_type!=='warmup'&&Number(s.reps)>0).length>=x.count);
+}
+function gym227MakeupCandidates(date=hoyLocal(),p=getGymPrefs(),rows=S.habit_recoveries||[],sets=S.gym_sets||[]){
+ if(!gym227Weekend(date))return [];
+ const already=new Set(Object.entries(p.makeup227||{}).filter(([day,x])=>day!==date&&x&&gym227RequiredDone(x.required,day,sets)).map(([,x])=>x.original));
+ return rows.filter(x=>x.activity==='gym'&&['pending','scheduled'].includes(x.status)&&g225date(x.original_day)&&x.original_day<date&&gym227ValidSlot(gym227Day(x.original_day))&&!already.has(x.original_day)&&!(typeof isLifeRestDate==='function'&&isLifeRestDate(x.original_day))).sort((a,b)=>a.original_day.localeCompare(b.original_day)||Number(a.id)-Number(b.id));
+}
+function gym227MakeupActive(date=hoyLocal(),p=getGymPrefs(),rows=S.habit_recoveries||[],sets=S.gym_sets||[]){
+ if(!gym227Weekend(date))return null;
+ const x=gym227MakeupRecord(date,p);
+ if(!x||x.mode!==(p.routineMode||'classic')||!gym227ValidSlot(x.slot))return null;
+ const mission=gym227MakeupCandidates(date,p,rows,sets).find(r=>Number(r.id)===Number(x.missionId)&&r.original_day===x.original&&r.status==='scheduled'&&r.added_to_day===date);
+ return mission?x:null;
+}
+function gym227MakeupLogAllowed(date,selection,p=getGymPrefs()){
+ if(!gym227Weekend(date))return true;
+ const active=gym227MakeupActive(date,p);
+ return !!active&&(selection==null||selection==='today');
+}
+function gym227MakeupLifeError(recovery,day,p=getGymPrefs(),sets=S.gym_sets||[]){
+ if(!recovery||recovery.activity!=='gym'||!gym227Weekend(day))return '';
+ const x=gym227MakeupRecord(day,p);
+ // Do not change legacy manual Recovery checks when there was no make-up session.
+ if(!x)return '';
+ if(Number(recovery.id)!==Number(x.missionId)||recovery.original_day!==x.original)return 'This make-up workout belongs to a different Gym mission.';
+ if(!gym227RequiredDone(x.required,day,sets))return 'Complete the selected workout in Gym before checking this make-up mission.';
+ return '';
+}
+function gym225CycleSlot(today=hoyLocal(),p=getGymPrefs(),sets=S.gym_sets||[]){
+ const wd=gym227Day(today);
+ if(gym227Weekend(today))return gym227MakeupActive(today,p,S.habit_recoveries||[],sets)?.slot??wd;
+ if(p.cycle225Disabled)return wd;
+ const c=p.cycle225,mode=p.routineMode||'classic';
+ if(!c||c.mode!==mode||!gym227ValidSlot(c.slot))return wd;
+ if(!c.date||c.date>=today)return c.slot;
+ const valid=Array.isArray(c.required)&&c.required.length&&c.required.every(x=>sets.filter(s=>s.date===c.date&&s.exercise===x.id&&s.set_type!=='warmup').length>=x.count);
+ return valid?(c.slot%5)+1:c.slot;
+}
+async function gym225EnsureCycle(){
+ const p=getGymPrefs(),slot=gym225CycleSlot(),mode=p.routineMode||'classic';
+ // Do not replace the normal sequence merely by starting a weekend workout.
+ if(gym227Weekend(hoyLocal())||p.cycle225Disabled||!gym227ValidSlot(slot)||(GYM_PLAN_SEL!=null&&GYM_PLAN_SEL!=='today'))return;
+ if(!p.cycle225||p.cycle225.mode!==mode||p.cycle225.slot!==slot){p.cycle225={mode,slot};await saveGymPrefs(p);}
+}
+function gym225RecordCycle(p){
+ const date=hoyLocal(),slot=gym225CycleSlot(date,p),required=[...document.querySelectorAll('#workoutBox .ex-card')].map(x=>({id:x.dataset.ex,count:Number(x.dataset.plannedSets)}));
+ if(!gym227ValidSlot(slot)||!required.length)return;
+ if(gym227Weekend(date)){
+  const active=gym227MakeupActive(date,p);
+  if(!active||!gym227RequiredDone(required,date))return;
+  p.makeup227={...p.makeup227,[date]:{...active,required}};
+ }
+ if(!p.cycle225Disabled)p.cycle225={mode:p.routineMode||'classic',slot,date,required};
+}
+function gym225OpenCycle(){
+ const p=getGymPrefs(),date=hoyLocal(),weekend=gym227Weekend(date),plan=activeWorkoutPlan();
+ const active=gym227MakeupActive(date,p),record=gym227MakeupRecord(date,p),hasSets=(S.gym_sets||[]).some(s=>s.date===date);
+ const locked=weekend&&hasSets,slot=gym225CycleSlot(date,p);
+ const next=weekend?gym225CycleSlot(g225shift(date,gym227Day(date)===6?2:1),p):slot;
+ const upcoming=active?.slot||(locked&&record?.slot)||next;
+ const candidates=gym227MakeupCandidates(date,p);
+ const options=candidates.map(x=>`<option value="${esc(x.id)}" ${active&&Number(x.id)===Number(active.missionId)?'selected':''}>${esc(x.original_day)} · Gym${x.status==='scheduled'&&x.added_to_day===date?' · Scheduled':''}</option>`).join('');
+ const extra=weekend?`<h4>Make-up workout</h4>${locked?`<p class="hint">${active?'Recovering '+esc(active.original)+'. Finish the workout, then check its Life mission.':'Today already contains training records. No second make-up workout can be started.'}</p>`:candidates.length?`<label class="g225-field"><span>Pending Gym mission</span><select name="makeup"><option value="">Rest day — no make-up</option>${options}</select></label><p class="hint">Choose a missed weekday, then select the training slot above. Sets are saved to today; only the original Life mission is recovered.</p>`:'<p class="hint">No eligible pending weekday Gym missions. Today remains a rest day.</p>'}`:'<p class="hint">Weekend make-up is available only for a pending weekday Gym mission.</p>';
+ const d=g225modal('Training cycle',`<p>Continue cycle follows your workout sequence. Fixed weekdays uses the original Monday–Friday schedule. Weekends are rest days unless a make-up mission is selected.</p><label class="g225-field"><span>Mode</span><select name="mode" ${locked?'disabled':''}><option value="cycle" ${!p.cycle225Disabled?'selected':''}>Continue cycle</option><option value="weekday" ${p.cycle225Disabled?'selected':''}>Fixed weekdays (legacy)</option></select></label><label class="g225-field"><span>Next training slot</span><select name="slot" ${locked?'disabled':''}>${[1,2,3,4,5].map(i=>`<option value="${i}" ${i===upcoming?'selected':''}>${esc(plan[i].title)}</option>`).join('')}</select></label>${extra}<button class="m-ok" data-save>${locked?'Close':'Save'}</button>`);
+ const missionSelect=d.body.querySelector('[name=makeup]'),modeSelect=d.body.querySelector('[name=mode]'),slotSelect=d.body.querySelector('[name=slot]');
+ const suggestFixed=()=>{if(modeSelect.value!=='weekday'||!missionSelect?.value)return;const mission=candidates.find(x=>String(x.id)===missionSelect.value);if(mission)slotSelect.value=String(gym227Day(mission.original_day));};
+ if(missionSelect){missionSelect.onchange=suggestFixed;modeSelect.onchange=suggestFixed;}
+ d.body.querySelector('[data-save]').onclick=e=>g225busy(e.currentTarget,async()=>{
+  if(locked){d.close();return;}
+  if(hoyLocal()!==date){toast('The date changed. Reopen Cycle.');return;}
+  const q=getGymPrefs(),selected=Number(d.body.querySelector('[name=slot]').value),mode=d.body.querySelector('[name=mode]').value==='weekday';
+  if(!gym227ValidSlot(selected))return;
+  const id=d.body.querySelector('[name=makeup]')?.value;
+  if(weekend&&(S.gym_sets||[]).some(s=>s.date===date)){toast('Training already recorded today. Reopen Cycle.');return;}
+  if(weekend&&id){
+   const mission=gym227MakeupCandidates(date,q).find(x=>String(x.id)===id);
+   if(!mission){toast('Mission is no longer available. Refresh Life.');return;}
+   let row=mission;
+   if(mission.status!=='scheduled'||mission.added_to_day!==date){
+    const result=await api('/api/recovery/'+encodeURIComponent(id)+'/schedule',{body:{day:date}});
+    row=result.recovery;
+    if(!row||row.status!=='scheduled'||row.added_to_day!==date||Number(row.id)!==Number(id)||row.original_day!==mission.original_day)throw Error('Could not schedule mission');
+    S.habit_recoveries=(S.habit_recoveries||[]).map(x=>Number(x.id)===Number(id)?row:x);
+   }
+   q.cycle225Disabled=mode;
+   q.makeup227={...q.makeup227,[date]:{missionId:Number(id),original:mission.original_day,mode:q.routineMode||'classic',slot:selected}};
+   await saveGymPrefs(q);
+   GYM_PLAN_SEL='today';d.close();
+   if(typeof showRecoveryOnToday==='function')showRecoveryOnToday(row);
+   renderWorkout();toast('Make-up workout ready. Complete the original mission in Life after training.');return;
+  }
+  if(weekend&&q.makeup227?.[date]){
+   q.makeup227={...q.makeup227};delete q.makeup227[date];
+  }
+  // Preserve the completed sequence when saving unchanged settings.
+  const previousDisabled=!!q.cycle225Disabled;
+  q.cycle225Disabled=mode;
+  if(previousDisabled!==mode||selected!==next||(!weekend&&selected!==slot)||!q.cycle225)q.cycle225={mode:q.routineMode||'classic',slot:selected};
+  await saveGymPrefs(q);GYM_PLAN_SEL='today';d.close();renderWorkout();
+ });
+}
 // Compare like with like: duration separately; assisted/bodyweight at same load; estimated 1RM for loaded 1–12 reps.
 function g226suspectSet(s){return !String(exerciseMode(s.exercise)).startsWith('duration')&&+s.reps>40&&g225get('set_confirm_'+s.id,null)?.signature!==JSON.stringify([s.exercise,s.date,s.weight,s.reps]);}
 function g225exerciseSessions(id,sets=S.gym_sets||[]){const days={};sets.filter(s=>s.exercise===id&&s.set_type!=='warmup'&&!g226suspectSet(s)&&g225date(s.date)&&g225num(s.reps)&&+s.reps>0&&g225num(s.weight)).forEach(s=>(days[s.date]||=[]).push(s));const mode=exerciseMode(id);return Object.entries(days).sort().map(([date,rows])=>{const loaded=mode==='weight_reps',duration=mode.startsWith('duration'),rir=rows.filter(s=>g225num(s.rir)).map(s=>+s.rir);return {date,rows,count:rows.length,weight:Math.max(...rows.map(s=>+s.weight)),reps:Math.max(...rows.map(s=>+s.reps)),volume:loaded?rows.reduce((a,s)=>a+Math.max(0,+s.weight)*+s.reps,0):null,rir:g225avg(rir),effective:rir.filter(x=>x<=3).length,known:rir.length,score:loaded?Math.max(0,...rows.filter(s=>+s.weight>0&&+s.reps<=12).map(s=>+s.weight*(1+ +s.reps/30)))||null:mode==='reps'||mode==='duration'?Math.max(...rows.map(s=>+s.reps)):null,unit:loaded?'estimated kg':duration?'s':'reps'};});}
@@ -71,7 +174,7 @@ const G225_CUES={chest:['Control the lowering phase; keep wrists stacked and sho
 const G225_EX_CUES={bench:['Feet planted, shoulder blades supported; lower toward mid-chest with wrists over elbows.','Bouncing on chest, lifting hips or losing control.'],squat:['Brace before descent; keep whole foot planted and sit between hips.','Heels lifting, uncontrolled descent or forced depth.'],rdl:['Soft knees, hips back, bar close; stop before losing trunk position.','Turning the hinge into a squat or rounding the back.'],lat_pull:['Pull elbows down toward ribs; return slowly overhead.','Pulling behind neck or rocking back.'],bb_row:['Hinge and brace; pull toward torso without changing trunk angle.','Jerking or repeatedly straightening up.'],plank:['Keep ribs and pelvis aligned; breathe normally.','Sagging hips or holding breath.'],lateral:['Raise with soft elbows to a comfortable height; lower slowly.','Swinging or shrugging to move the load.'],db_press:['Brace and press smoothly overhead in a comfortable path.','Overarching or forcing shoulders through pain.']};
 function gym225OpenExercise(id){const ex=EXERCISE_DB[id];if(!ex)return;const sessions=g225exerciseSessions(id),last=sessions.at(-1),cue=G225_EX_CUES[id]||G225_CUES[ex.grp]||['Use a controlled range and stable posture.','Avoid momentum and painful movement.'];const prLoad=sessions.length?Math.max(...sessions.map(x=>x.weight)):null,prReps=sessions.length?Math.max(...sessions.map(x=>x.reps)):null;const trend=g225exerciseTrend(id,sessions);const flagged=(S.gym_sets||[]).filter(s=>s.exercise===id&&g226suspectSet(s));const d=g225modal(ex.n,`<div class="g225-illustrations">${[0,1].map(i=>`<img src="${GYM_IMG}${ex.img}/${i}.jpg" alt="${esc(ex.n)} position ${i+1}" loading="lazy" onerror="this.hidden=true">`).join('')}</div><p>${esc(ex.m)} · ${esc(ex.eq)}</p><p><b>Technique</b> · ${esc(cue[0])}</p><p><b>Avoid</b> · ${esc(cue[1])}</p><p class="hint">${G225_EX_CUES[id]?'Exercise-specific cue':'Muscle-group cue; verify the exact movement with a trainer.'}</p><p><b>Alternatives</b> · ${altsFor(id).slice(0,6).map(x=>esc(x.n)).join(' · ')||'—'}</p><div class="g225-summary"><b>${sessions.length} sessions</b><b>${esc(g225exercisePlateau(id,sessions)?'possible plateau':trend)}</b><b>${esc(g226performance(id,sessions))}</b><b>Max ${exerciseMode(id)==='bodyweight'?'added load / assistance':'external load'} ${g225fmt(prLoad,' kg')}</b><b>Max reps/time ${g225fmt(prReps)}</b></div>${flagged.length?`<details><summary>Review excluded records · ${flagged.length}</summary>${flagged.map(s=>`<div class="g225-history-row"><b>${esc(s.date)} · ${esc(s.weight)} kg · ${esc(s.reps)} reps</b><button class="btn-mini" data-confirm-set="${esc(s.id)}">Confirm reading</button></div>`).join('')}</details>`:''}<p class="hint">Recorded max load and reps are independent; flagged records are excluded. Trends require matched set counts and similar recorded effort; machine setup and technique remain unknown. Volume = external load × reps, loaded exercises only. RIR missing is unknown.</p><p>${last?last.rir==null?'Record RIR before increasing load.':last.rir<2?'Maintain or reduce load until recovery and technique are good.':'Progress within your rep target; increase load only after all sets reach the top with reserve.':'Establish a controlled baseline.'}</p><label class="g225-field"><span>Metric</span><select name="metric"><option value="weight">Load</option><option value="reps">Reps / seconds</option><option value="volume">Volume</option><option value="rir">Mean RIR</option></select></label><div class="g225-ex-history"></div>`);
  const history=d.body.querySelector('.g225-ex-history');const draw=()=>{const metric=d.body.querySelector('[name=metric]').value;const data=sessions.slice(-30).filter(x=>x[metric]!=null&&!(metric==='weight'&&['reps','duration'].includes(exerciseMode(id))));const max=Math.max(1,...data.map(x=>Math.abs(x[metric])));history.innerHTML=data.slice().reverse().map(x=>`<div class="g225-bar-row"><span>${x.date.slice(5)}</span><div class="g225-track"><i style="width:${Math.abs(x[metric])/max*100}%"></i></div><b>${g225fmt(x[metric])}</b></div>`).join('')||'<p class="hint">No comparable data.</p>';};d.body.querySelector('[name=metric]').onchange=draw;d.body.addEventListener('click',e=>{const b=e.target.closest('[data-confirm-set]');if(!b)return;const row=flagged.find(x=>String(x.id)===b.dataset.confirmSet);if(row&&confirm('Confirm this exact set is correct?'))g225busy(b,async()=>{await g225save('set_confirm_'+row.id,{signature:JSON.stringify([row.exercise,row.date,row.weight,row.reps])});d.close();gym225OpenExercise(id);});});draw();}
-async function g226recordPlan(){if(GYM_PLAN_SEL!=null&&GYM_PLAN_SEL!=='today')return false;const date=hoyLocal();if(g225get('plan_'+date,null))return true;const items=[...document.querySelectorAll('#workoutBox .ex-card')].map(x=>({id:x.dataset.ex,count:Number(x.dataset.plannedSets),group:EXERCISE_DB[x.dataset.ex]?.grp||'other'}));if(!items.length)return false;await g225save('plan_'+date,{date,items});return true;}
+async function g226recordPlan(){if(GYM_PLAN_SEL!=null&&GYM_PLAN_SEL!=='today')return false;const date=hoyLocal();if(g225get('plan_'+date,null))return true;const items=[...document.querySelectorAll('#workoutBox .ex-card')].map(x=>({id:x.dataset.ex,count:Number(x.dataset.plannedSets),group:EXERCISE_DB[x.dataset.ex]?.grp||'other'}));if(!items.length)return false;const makeup=gym227MakeupActive(date);await g225save('plan_'+date,{date,items,...(makeup?{makeup:{missionId:makeup.missionId,original:makeup.original,slot:makeup.slot}}:{})});return true;}
 function g226compliance(start,end){const plans=g225rows('plan_').filter(x=>g225range(x.date,start,end)),ex={},groups={};for(const p of plans){for(const item of p.items||[]){const actual=(S.gym_sets||[]).filter(s=>s.date===p.date&&s.exercise===item.id&&s.set_type!=='warmup'&&!g226suspectSet(s)).length;for(const [map,key] of [[ex,item.id],[groups,item.group]]){const a=map[key]||={planned:0,actual:0,credited:0};a.planned+=item.count;a.actual+=actual;a.credited+=Math.min(actual,item.count);}}}return {plans:plans.length,ex,groups};}
 function g226complianceHTML(start,end){const c=g226compliance(start,end),row=(key,x)=>`<div class="g225-history-row"><b>${esc(EXERCISE_DB[key]?.n||key)}</b><small>${x.actual}/${x.planned} sets · ${Math.round(x.credited/x.planned*100)}%</small></div>`;return `<details><summary>Plan compliance · ${c.plans} recorded plans</summary>${c.plans?Object.entries(c.groups).map(([k,x])=>row(k,x)).join('')+'<h4>Exercises</h4>'+Object.entries(c.ex).map(([k,x])=>row(k,x)).join(''):'<p>Insufficient historical plan data. New plans are recorded from the current workout.</p>'}</details>`;}
 function gym225OpenTraining(){const today=hoyLocal(),ids=[...new Set((S.gym_sets||[]).map(s=>s.exercise))].filter(id=>EXERCISE_DB[id]);const d=g225modal('Training analysis',`<div class="g225-tools"><label class="g225-field"><span>Period</span><select name="period"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></label></div><button class="btn-mini" data-plan-save>Save today's plan</button><div class="g225-muscle"></div><h4>Exercise history</h4><div class="g225-ex-list">${ids.map(id=>`<button class="g225-list-row" data-ex="${esc(id)}"><span>${esc(EXERCISE_DB[id].n)}</span><small>${g225exercisePlateau(id)?'possible plateau':g225exerciseTrend(id)}${(S.gym_sets||[]).some(s=>s.exercise===id&&g226suspectSet(s))?' · review':''}</small><span>${hunterInternalIcon('chevron-right')}</span></button>`).join('')||'<p>No sets recorded.</p>'}</div>`);const draw=()=>{const n=+d.body.querySelector('[name=period]').value,start=g225shift(today,1-n),groups=g225muscles(start,today),max=Math.max(1,...groups.map(x=>x.sets)),missing=g225plannedGroups().filter(g=>!groups.some(x=>x.group===g&&x.sets>0));d.body.querySelector('.g225-muscle').innerHTML=`<p class="hint">Primary-group work only · legacy type unknown · RIR 0–3 = near-effort proxy. Warm-ups and flagged sets are separate; unknown RIR is not graded.</p>${groups.map(g=>`<div class="g225-bar-row"><span>${esc(g.group)}</span><div class="g225-track"><i style="width:${100*g.sets/max}%"></i></div><b>${g.sets} sets · ${g.days}d</b></div><small class="g225-muted">${g.effective} near-effort / ${g.known} with RIR · ${g.sets-g.known} RIR unknown${g.warmups?' · '+g.warmups+' warm-up':''}${g.review?' · '+g.review+' review':''}</small>`).join('')}<p>${missing.length?'Review planned groups with no direct sets: '+esc(missing.join(', ')):'All planned groups represented in this period.'} This does not establish a physiological imbalance.</p>${g226complianceHTML(start,today)}${[['chest','back'],['quads','hamstrings']].map(([a,b])=>{const x=groups.find(g=>g.group===a)?.sets||0,y=groups.find(g=>g.group===b)?.sets||0;return n>=30&&x+y>=10&&Math.max(x,y)>2*Math.min(x,y)?`<p class="hint">Review direct-work distribution: ${a} ${x} vs ${b} ${y}. Compound overlap and the selected split matter.</p>`:'';}).join('')}`;};d.body.querySelector('[name=period]').onchange=draw;d.body.onclick=e=>{const save=e.target.closest('[data-plan-save]');if(save){g225busy(save,async()=>{if(await g226recordPlan()){toast('Today’s plan recorded');draw();}else toast('Select today’s workout first');});return;}const b=e.target.closest('[data-ex]');if(b){d.close();gym225OpenExercise(b.dataset.ex);}};draw();}
