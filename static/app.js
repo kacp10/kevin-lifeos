@@ -4477,6 +4477,8 @@ document.addEventListener('click', async (e) => {
 // usuario vuelve a la pestaña, refresca la rutina al día correcto — sin recargar.
 let _diaActual = hoyLocal();
 function chequearCambioDeDia() {
+  // Refresh the Work week even if the device is in another timezone.
+  renderLifeWorkWeek(false);
   const hoy = hoyLocal();
   if (hoy !== _diaActual) {
     _diaActual = hoy;
@@ -5368,12 +5370,40 @@ function lifeDatedShift(iso){
   return lo?S.profile['life_shift_date_'+dates[lo-1]]:(seed.defaults?.[wd]||'libre');
 }
 function lifeShiftForDate(iso){return isLifeRestDate(iso)?'descanso':lifeDatedShift(iso);}
-function lifeWorkDateForWeekday(wd,today=hoyLocal()){
-  const d=new Date(today+'T12:00:00');
-  if(d.getDay()===0)d.setDate(d.getDate()+1);
-  const current=(d.getDay()+6)%7;
-  d.setDate(d.getDate()+((Number(wd)-current+7)%7));
-  return localISO(d);
+// Work week uses Colombia time, matching todo_life_today() on the server.
+function lifeWorkToday(now=new Date()){
+  return new Date(now.getTime()-5*60*60*1000).toISOString().slice(0,10);
+}
+function lifeWorkDateForWeekday(wd,today=lifeWorkToday()){
+  const d=new Date(today+'T12:00:00Z');
+  const dow=d.getUTCDay();
+  d.setUTCDate(d.getUTCDate()+(dow===0?1:1-dow)+Number(wd));
+  return d.toISOString().slice(0,10);
+}
+function lifeWorkShiftLabel(key){
+  // The weekday is already shown above. Keep every time range short and readable.
+  return ({'12-21':'12pm – 9pm',sabado:'10am – 6pm',sabado11:'11am – 7pm'})[key]||SHIFTS[key]?.label||'Not recorded';
+}
+function lifeWorkWeekHTML(today=lifeWorkToday()){
+  return DIAS.map((d,wd)=>{
+    const iso=lifeWorkDateForWeekday(wd,today),locked=iso<today;
+    const shift=lifeShiftForDate(iso)||(locked?'':'libre');
+    const field='life-shift-'+wd;
+    const fullLabel=SHIFTS[shift]?.label||'Not recorded';
+    return `<div class="shift-day${locked?' shift-day-locked':''}"><label class="shift-day-head" for="${field}"><span class="shift-day-name">${d}</span><span class="shift-day-date">${iso.slice(8)}/${iso.slice(5,7)}</span></label>
+      <select id="${field}" data-wd="${wd}" data-date="${iso}" ${locked?'disabled':''} aria-label="${d} ${iso}${locked?' — past date, locked':''}" title="${fullLabel}${locked?' · Past date locked':''}">
+        ${shift?'':'<option value="" selected>Not recorded</option>'}
+        ${Object.keys(SHIFTS).map(k=>`<option value="${k}" ${shift===k?'selected':''}>${lifeWorkShiftLabel(k)}</option>`).join('')}
+      </select></div>`;
+  }).join('');
+}
+function renderLifeWorkWeek(force=true){
+  const grid=document.getElementById('shiftGrid');
+  if(!grid||!S)return;
+  const today=lifeWorkToday();
+  if(!force&&grid.dataset.renderedDay===today)return;
+  grid.innerHTML=lifeWorkWeekHTML(today);
+  grid.dataset.renderedDay=today;
 }
 function isLifeRestDate(iso) {
   const day = String(iso || '').slice(0, 10);
@@ -7685,15 +7715,8 @@ function renderLife() {
   mountGiftButtons();
   const studioButton=document.getElementById("manageLifeActivitiesBtn");if(studioButton)studioButton.innerHTML=hunterInternalIcon("calendar-days")+" Activity Studio";
   const pf = S.profile || {};
-  // 1. Grid de turnos
-  $('#shiftGrid').innerHTML = DIAS.map((d, wd) => {
-    const iso=lifeWorkDateForWeekday(wd),shift=lifeShiftForDate(iso)||'libre';
-    return `<div class="shift-day"><label>${d} · ${iso.slice(8)}/${iso.slice(5,7)}</label>
-      <select data-wd="${wd}" data-date="${iso}" aria-label="${d} ${iso}">
-        ${Object.entries(SHIFTS).map(([k, v]) =>
-          `<option value="${k}" ${shift === k ? 'selected' : ''}>${v.label}</option>`).join('')}
-      </select></div>`;
-  }).join('');
+  // 1. Fixed Work week · dates advance together on Sunday.
+  renderLifeWorkWeek();
   // 2. Selector de día (próximos 7 días desde HOY, según la fecha local del navegador)
   const pick = $('#dayPick');
   const prev = pick.value;                 // conservar selección si el usuario eligió otro día
@@ -7939,7 +7962,7 @@ document.addEventListener('click', async (e) => {
       routine: ['✓', 'Today', 'Choose a date, complete the activities you actually do and add or schedule anything extra. Life keeps its existing links with Habits.'],
       careers: ['🗺', 'Career paths', 'Each career moves through Fundamentals, Intermediate, Projects and Professional. Courses keep their own progress and platform. You decide when a regular career stage is conquered; completing a course does not advance it automatically. English is different: CEFR assessment evidence drives mastery, while practice days measure discipline.'],
       skills: ['⚔', 'Hunter Skill Academy', 'Practice one real-world skill at a time. Course skills still remain connected to finished courses and Hunter Profile.'],
-      workweek: ['🗓', 'Work week', 'Each shift is saved for the date shown. On Sunday, plan Monday–Sunday of the next week. Later weeks inherit your last shift for that weekday until edited. Past dates cannot be changed here. Rest is neutral; Day off keeps your normal habits active. Older dates without a recorded schedule cannot be verified automatically.']
+      workweek: ['🗓', 'Work week', 'Each shift is saved for the date shown. The entire Monday–Sunday block advances every Sunday at midnight (Colombia time). Monday through Saturday, the same seven dates stay visible; past dates are locked. Later weeks inherit your last shift for that weekday until edited. Rest is neutral; Day off keeps your normal habits active. Older dates without a recorded schedule cannot be verified automatically.']
     }[lifeHelp.dataset.lifeHelp];
     if (info) await modal({ icon:info[0], title:info[1], text:info[2], okText:'Got it' });
     return;
@@ -8997,6 +9020,8 @@ function renderRoutineDay() {
 document.addEventListener('change', async (e) => {
   if (e.target.matches('#shiftGrid select')) {
     const select=e.target,wd=+select.dataset.wd,nextValue=select.value,visibleIso=select.dataset.date;
+    const workToday=lifeWorkToday();
+    if(!visibleIso||visibleIso<workToday||visibleIso!==lifeWorkDateForWeekday(wd,workToday)){renderLifeWorkWeek();toast('Work week updated. Choose an eligible date.','warn');return;}
     const previousValue=lifeShiftForDate(visibleIso)||'libre';
     select.disabled=true;
     try{
@@ -9006,7 +9031,7 @@ document.addEventListener('change', async (e) => {
       toast(`Shift saved · ${visibleIso}. Past dates unchanged.`);
     }catch(err){
       select.value=previousValue;
-      select.disabled=false;
+      renderLifeWorkWeek();
       toast(err.message||'Could not update this Life day.','err');
     }
   } else if (e.target.matches('[data-career]')) {

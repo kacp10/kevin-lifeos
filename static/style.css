@@ -395,11 +395,24 @@ select.a-edit { width: 100%; font-size: .74rem; padding: 4px 2px; }
   .scroll-x { overflow-x: auto; }
 }
 /* ====== PESTAÑA LIFE ====== */
-.shift-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
-@media (max-width: 680px) { .shift-grid { grid-template-columns: 1fr 1fr; } }
-.shift-day { background: #151126; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
-.shift-day label { display: block; font-size: .7rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
-.shift-day select { width: 100%; background: var(--panel); color: var(--txt); border: 1px solid var(--line); border-radius: 7px; padding: 6px; font-size: .8rem; }
+.shift-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 8px; align-items: stretch; }
+.shift-day { min-width: 0; display: grid; grid-template-rows: 38px 40px; gap: 8px; background: #151126; border: 1px solid var(--line); border-radius: 10px; padding: 10px 8px; }
+.shift-day .shift-day-head { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; margin: 0; min-width: 0; text-align: center; }
+.shift-day-name { color: var(--gold); text-transform: uppercase; font-size: .7rem; font-weight: 600; line-height: 1.2; letter-spacing: .45px; white-space: nowrap; }
+.shift-day-date { color: var(--mut); font-size: .72rem; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.shift-day select { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; margin: 0; background: var(--panel); color: var(--txt); border: 1px solid var(--line); border-radius: 7px; padding: 6px; font-size: .8rem; text-overflow: ellipsis; }
+.shift-day-locked .shift-day-name { color: var(--mut); }
+.shift-day select:disabled { cursor: default; opacity: .72; color: var(--txt); }
+@media (min-width: 681px) and (max-width: 1050px) {
+  .shift-grid { grid-template-columns: repeat(8,minmax(0,1fr)); }
+  .shift-grid .shift-day { grid-column: span 2; }
+  .shift-grid .shift-day:nth-child(5) { grid-column: 2 / span 2; }
+}
+@media (max-width: 680px) {
+  .shift-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .shift-grid .shift-day { grid-column: span 2; }
+  .shift-grid .shift-day:last-child { grid-column: 2 / span 2; }
+}
 .routine-block {
   display: flex; align-items: flex-start; gap: 12px; padding: 11px 12px;
   border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px;

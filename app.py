@@ -4421,14 +4421,15 @@ def shift():
         return jsonify(error='Invalid shift'), 400
     today = todo_life_today()
     now = date.fromisoformat(today)
-    # Sunday edits the upcoming Monday–Sunday; otherwise use the next occurrence.
-    start = now + timedelta(days=1) if now.weekday() == 6 else now
+    # Fixed Monday–Sunday block. Only Sunday advances to next week's Monday.
+    # Past dates remain visible within the current block, but cannot be edited.
+    start = now + timedelta(days=1) if now.weekday() == 6 else now - timedelta(days=now.weekday())
     try:
-        target = date.fromisoformat(j.get('day') or (start+timedelta(days=(weekday-start.weekday())%7)).isoformat())
+        target = date.fromisoformat(j.get('day') or (start+timedelta(days=weekday)).isoformat())
     except (TypeError, ValueError):
         return jsonify(error='Invalid date'), 400
-    if target.weekday() != weekday or not start <= target <= start+timedelta(days=6):
-        return jsonify(error='Only the displayed upcoming work week can be edited'), 400
+    if target.weekday() != weekday or not start <= target <= start+timedelta(days=6) or target < now:
+        return jsonify(error='Only today or a future date in the displayed work week can be edited'), 400
     day = target.isoformat()
     d = db()
     try:
