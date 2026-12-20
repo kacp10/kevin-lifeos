@@ -6280,7 +6280,48 @@ def profile_set():
     return jsonify(ok=True)
 
 
-def gym_food_search_rows(payload):
+def gym_food_search_rows(payload, query=''):
+    # Search results are references, never synthetic nutritional values.
+    import re
+    import unicodedata
+
+    def tokens(value):
+        normalized = unicodedata.normalize('NFKD', value.lower())
+        words = re.findall(r'[a-z0-9]+', ''.join(c for c in normalized if not unicodedata.combining(c)))
+        plural = {'eggs':'egg', 'beans':'bean', 'lentils':'lentil', 'chickpeas':'chickpea',
+                  'wings':'wing', 'breasts':'breast', 'thighs':'thigh', 'drumsticks':'drumstick',
+                  'potatoes':'potato', 'tomatoes':'tomato', 'burgers':'burger', 'hamburgers':'hamburger',
+                  'sandwiches':'sandwich', 'apples':'apple', 'carrots':'carrot'}
+        return [plural.get(w, w) for w in words]
+
+    def name_key(name):
+        words = tokens(name)
+        # Only normalize a safe preparation inversion ("Chicken, fried" = "fried chicken").
+        # Do not collapse dishes with different main ingredients ("rice with chicken" vs reverse).
+        prep = {'fried','grilled','roasted','boiled','cooked','baked','steamed','scrambled','raw','stewed'}
+        if ',' in name and len(words) >= 2 and words[1] in prep and len(tokens(name.split(',', 1)[0])) == 1:
+            words[0], words[1] = words[1], words[0]
+        return tuple(words)
+
+    wanted = tokens(query)
+    requested = set(wanted)
+    mixed = {'rice','sandwich','bun','bread','pizza','soup','salad','meal','combo','casserole',
+             'pasta','wrap','burger','hamburger','vegetable','vegetables','potato','meatless','substitute',
+             'imitation','frozen','restaurant','fast','food','with','sauce','gravy'}
+
+    def rank(name):
+        words = tokens(name)
+        found = set(words)
+        extra = found - requested
+        missing = requested - found
+        # A different main ingredient or composite dish should not outrank an exact match.
+        head = set(tokens(name.split(',',1)[0]))
+        exact = name_key(name) == name_key(query)
+        penalties = extra & mixed
+        score = (1000 if exact else 0) + 40 * len(requested & found) - 100 * len(missing)
+        score += 20 * len(requested & head) - 28 * len(penalties) - 3 * len(extra)
+        return score, not missing and not penalties
+
     rows = []
     if not isinstance(payload, dict) or not isinstance(payload.get('foods'), list):
         return rows
@@ -6305,9 +6346,28 @@ def gym_food_search_rows(payload):
         protein, kcal = amount('203', 'G'), amount('208', 'KCAL')
         if protein is None or kcal is None or not (0 <= protein <= 100 and 0 <= kcal <= 900 and protein*4 <= kcal+5):
             continue
-        rows.append(dict(name=str(food.get('description', ''))[:100], protein=protein, kcal=kcal,
+        name = food.get('description')
+        if not isinstance(name, str) or not name.strip():
+            continue
+        rows.append(dict(name=name[:100], protein=protein, kcal=kcal,
                          portion=100, source='USDA FoodData Central '+str(food.get('fdcId', '')), fdcId=food.get('fdcId')))
-    return rows
+    if not wanted:
+        return rows
+    rows.sort(key=lambda row: rank(row['name'])[0], reverse=True)
+    seen_names, seen_ids, result = set(), set(), []
+    for row in rows:
+        key = name_key(row['name'])
+        fid = row['fdcId']
+        fid = str(fid) if fid is not None else None
+        if key in seen_names or (fid and fid in seen_ids):
+            continue
+        seen_names.add(key)
+        if fid:
+            seen_ids.add(fid)
+        row['closeMatch'] = rank(row['name'])[1]
+        result.append(row)
+    # Keep additional results available, even when no close match exists.
+    return result
 
 
 @app.get('/api/gym/food-search')
@@ -6319,12 +6379,12 @@ def gym_food_search():
     if not key:
         return jsonify(error='USDA_FDC_API_KEY is not configured'), 503
     url = 'https://api.nal.usda.gov/fdc/v1/foods/search?' + urllib.parse.urlencode({'api_key': key})
-    payload = json.dumps({'query': query, 'dataType': ['SR Legacy', 'Survey (FNDDS)'], 'pageSize': 15}).encode()
+    payload = json.dumps({'query': query, 'dataType': ['SR Legacy', 'Survey (FNDDS)'], 'pageSize': 50}).encode()
     try:
         req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'}, method='POST')
         with urllib.request.urlopen(req, timeout=8) as response:
-            data = json.loads(response.read(1000000))
-        return jsonify(foods=gym_food_search_rows(data))
+            data = json.loads(response.read(4000000))
+        return jsonify(foods=gym_food_search_rows(data, query))
     except (OSError, ValueError, TypeError):
         return jsonify(error='USDA search temporarily unavailable'), 502
 

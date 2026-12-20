@@ -8632,15 +8632,15 @@ function giftDateText(iso){return new Intl.DateTimeFormat('en-GB',{day:'numeric'
 function giftDaysLabel(date,today){const n=giftDayNumber(date)-giftDayNumber(today);return n===0?'Today':n<0?(-n)+'d overdue':n+'d left';}
 function giftStatus(r){return GIFT_STATUS_LABELS[r.status]||'Idea';}
 function mountGiftButtons(){
-  const home=document.getElementById('openTodoBtn'), tools=document.querySelector('#tab-life .life-mission-tools');
-  for(const [id,anchor,container] of [['homeGiftPlannerBtn',home,null],['lifeGiftPlannerBtn',null,tools]]){
-    if(document.getElementById(id)||(!anchor&&!container))continue;
-    const btn=document.createElement('button');btn.type='button';btn.id=id;btn.className='btn-ghost gift-launch';
-    btn.title='Gift Planner';btn.innerHTML=hunterInternalIcon('gift')+' Gift Planner';
-    btn.onclick=()=>openGiftPlanner();
-    if(anchor){anchor.after(btn);anchor.parentElement.classList.add('gift-home-tools');}
-    else {container.classList.add('gift-life-tools');container.appendChild(btn);}
-  }
+  // Only Home needs a launcher; dated Gift Planner reminders stay in Life.
+  document.getElementById('lifeGiftPlannerBtn')?.remove();
+  document.querySelector('#tab-life .life-mission-tools')?.classList.remove('gift-life-tools');
+  const home=document.getElementById('openTodoBtn');
+  if(!home||document.getElementById('homeGiftPlannerBtn'))return;
+  const btn=document.createElement('button');btn.type='button';btn.id='homeGiftPlannerBtn';btn.className='btn-ghost gift-launch';
+  btn.title='Gift Planner';btn.innerHTML=hunterInternalIcon('gift')+' Gift Planner';
+  btn.onclick=()=>openGiftPlanner();
+  home.after(btn);home.parentElement.classList.add('gift-home-tools');
 }
 let giftPlannerOpen=false;
 async function openGiftPlanner(focus=null){
@@ -8823,12 +8823,6 @@ function lifeRoutinePlan(iso,wd,overrides=null){
       }
     }
   } catch { /* sin datos de gym aún: no mostrar el recordatorio */ }
-  // 🧑‍🏫 Friday trainer check-in: one compact weekly recovery/nutrition check.
-  try {
-    const gymData=JSON.parse((S.profile||{}).gym_data||'{}');
-    const doneThisWeek=(gymData.trainerCheckins||[]).some(x=>weekKeyOf(x.date)===weekKeyOf(iso));
-    if(wd===4 && !doneThisWeek && !hiddenDay.has(`${iso}|gymtrainercheck`)) lista.push({t:'19:30',title:'🧑‍🏫 Trainer check-in',d:'One-minute weekly review: sleep, energy, pain, protein and training effort.',key:'gymtrainercheck'});
-  } catch {}
   // Recovery missions selected for this date. They complete the ORIGINAL Habit day, not today's habit.
   const recoveryToday = recoveryPending().filter(x => x.added_to_day === iso);
   for (const x of recoveryToday) {
@@ -9341,7 +9335,6 @@ document.addEventListener('click', async (e) => {
   if(linkedTodo&&day>hoyLocal()){toast('Complete this activity on the actual day.','warn');return;}
 
   if (marcando) {
-    if(act==='gymtrainercheck') { const saved=await openGymWeeklyCheckin(); if(!saved)return; }
     // V121 · English opens one persistent Language Hunter mission modal.
     // Partial steps never affect Habits/Goals. Only completing every step allows the official check below.
     if (act === 'ingles') {
