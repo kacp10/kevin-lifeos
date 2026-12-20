@@ -2414,8 +2414,7 @@ def state():
     goal_strategy = [dict(r) for r in d.execute('SELECT * FROM goal_strategy')]
     achievement_unlocks = [dict(r) for r in d.execute('SELECT * FROM achievement_unlocks ORDER BY unlocked_at DESC')]
     shifts = {r['weekday']: r['shift'] for r in d.execute('SELECT * FROM week_shifts')}
-    life_shift_ensure(d, todo_life_today())
-    d.commit()
+    life_shift_prepare_state(d)
     profile = {r['key']: r['value'] for r in d.execute('SELECT * FROM study_profile')}
     rdone = [f"{r['day']}|{r['activity']}" for r in d.execute('SELECT day, activity FROM routine_done')]
     careers = [dict(r) for r in d.execute('SELECT * FROM careers')]
@@ -4321,7 +4320,26 @@ LIFE_SHIFT_ALLOWED = {'7-16', '8-17', '9-18', '10-19', '12-21', 'sabado', 'sabad
 
 
 def life_shift_profile(d):
-    return {r['key']: r['value'] for r in d.execute("SELECT key,value FROM study_profile WHERE key LIKE 'life_shift_%' OR key LIKE 'life_rest_%'")}
+    # PGConn passes parameters to psycopg2 even on parameterless SQL. A literal
+    # percent sign in a LIKE pattern is interpreted as a formatting marker.
+    rows = d.execute(
+        "SELECT key,value FROM study_profile WHERE key LIKE ? OR key LIKE ?",
+        ('life_shift_%', 'life_rest_%'),
+    )
+    return {r['key']: r['value'] for r in rows
+            if r['key'].startswith(('life_shift_', 'life_rest_'))}
+
+
+def life_shift_prepare_state(d):
+    """Schedule migration must never prevent the entire dashboard from loading."""
+    # Finish prior state operations before the isolated schedule transaction.
+    d.commit()
+    try:
+        life_shift_ensure(d, todo_life_today())
+        d.commit()
+    except Exception:
+        d.rollback()
+        logger.exception('Dated work schedule initialization failed; /api/state will continue with existing records')
 
 
 def life_shift_put(d, key, value):
