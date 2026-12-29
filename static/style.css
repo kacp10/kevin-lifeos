@@ -5598,3 +5598,44 @@ html.life-modal-scroll-locked body {
 .g227-smart-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:.8rem}
 .g227-smart-meta span{flex:1 1 110px;color:inherit;opacity:.8}
 .g227-smart-meta button{min-height:36px}
+
+/* Life V227 · Vacation. Scoped to the Today panel, not a Work week shift. */
+.life-vacation-control{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:0 0 12px;padding:12px 14px;min-width:0;
+  border:1px solid rgba(157,149,185,.19);border-radius:12px;
+  background:rgba(157,149,185,.045);box-sizing:border-box;
+}
+.life-vacation-control.is-active{border-color:rgba(54,201,167,.38);background:rgba(54,201,167,.065)}
+.life-vacation-info{display:flex;align-items:center;gap:10px;min-width:0}
+.life-vacation-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border-radius:10px;background:rgba(157,149,185,.09);color:var(--mut,#9b95b8)}
+.life-vacation-control.is-active .life-vacation-icon{background:rgba(54,201,167,.12);color:var(--ok,#36c9a7)}
+.life-vacation-copy{display:grid;gap:2px;min-width:0}
+.life-vacation-copy strong{color:var(--txt,#ece9f7);font-weight:700;font-size:14px}
+.life-vacation-copy small{color:var(--mut,#9b95b8);font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.life-vacation-control.is-active .life-vacation-copy small{color:#75d9c4}
+.life-vacation-switch{
+  display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;
+  min-height:44px;min-width:82px;flex:0 0 auto;padding:0;
+  border:0;border-radius:10px;background:transparent;color:var(--txt,#ece9f7);
+  cursor:pointer;font:inherit;box-shadow:none;
+}
+.life-vacation-switch-track{
+  display:flex;align-items:center;flex:0 0 46px;width:46px;height:26px;
+  padding:3px;box-sizing:border-box;border:1px solid rgba(157,149,185,.3);
+  border-radius:999px;background:rgba(157,149,185,.18);
+  transition:background .18s,border-color .18s;
+}
+.life-vacation-switch-track>span{display:block;width:18px;height:18px;flex:none;border-radius:50%;background:#e9e5f3;transform:translateX(0);transition:transform .18s}
+.life-vacation-switch[aria-checked="true"] .life-vacation-switch-track{background:var(--ok,#36c9a7);border-color:var(--ok,#36c9a7)}
+.life-vacation-switch[aria-checked="true"] .life-vacation-switch-track>span{transform:translateX(20px);background:#102d29}
+.life-vacation-switch-label{min-width:24px;text-align:left;font-size:12px;font-weight:700}
+.life-vacation-switch:focus-visible{outline:2px solid var(--ok,#36c9a7);outline-offset:4px}
+.life-vacation-switch:disabled{cursor:wait;opacity:.65}
+#habitGrid td.cell.vacation-neutral{background:rgba(54,201,167,.09);color:var(--mut,#9b95b8);cursor:default;font-weight:600}
+@media(max-width:480px){
+  .life-vacation-control{padding:10px 11px;gap:8px}
+  .life-vacation-info{gap:8px}
+  .life-vacation-icon{width:32px;height:32px;flex-basis:32px}
+}
+@media(prefers-reduced-motion:reduce){.life-vacation-switch-track,.life-vacation-switch-track>span{transition:none}}

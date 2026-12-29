@@ -292,6 +292,7 @@ const HUNTER_MEDAL_ICONS = {"first-payment": "sword", "debt-slayer": "skull", "d
 const HUNTER_ACTIVITY_ICONS = {"🛏️ Room reset": "bed-double", "💧 Water + gratitude": "droplet", "🙏 Gratitude": "heart-handshake", "🌙 Hunter Rest": "moon", "💼 WORK (locked)": "briefcase-business", "💼 WORK Saturday (locked)": "briefcase-business", "Gym 🏋️": "dumbbell", "📖 Read": "book-open", "🧴 Skincare PM": "droplets", "💈 Get a haircut": "scissors", "🧺 Do the laundry": "washing-machine", "📏 Take your measurements": "ruler", "🧑‍🏫 Trainer check-in": "clipboard-check"};
 function hunterActivityTitle(title){if(/^(?:DEEP study|Study):/i.test(String(title)))return hunterInternalIcon('book-open')+' '+esc(String(title).replace(/🤖|📊|📚|💻|🎯/gu,'').replace(/ +/g,' '));const name=Object.prototype.hasOwnProperty.call(HUNTER_ACTIVITY_ICONS,title)?HUNTER_ACTIVITY_ICONS[title]:null;return name?hunterInternalIcon(name)+" "+esc(title==="Gym 🏋️"?"Gym":String(title).replace(/^\S+\s+/,"")):title;}
 const HUNTER_PILLAR_ICONS = {"Health": "heart-pulse", "Mental Well-being": "brain", "Finances": "wallet", "Career": "briefcase-business", "Appearance": "sparkles", "Relationships": "heart-handshake", "Purpose": "compass", "Environment":"house", "Growth":"book-open", "Experiences":"globe"};
+Object.assign(HUNTER_INTERNAL_ICON_PATHS,{'umbrella':'<path d="M3 13a9 9 0 0 1 18 0H3ZM12 13v6a2 2 0 0 0 4 0M12 3V2"/>'});
 function hunterInternalIcon(name){const path=Object.prototype.hasOwnProperty.call(HUNTER_INTERNAL_ICON_PATHS,name)?HUNTER_INTERNAL_ICON_PATHS[name]:null;return path?`<svg class="hunter-inline-icon" data-hunter-icon="${name}" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`:"";}
 
 // V222: presentation adapters; never rewrite persisted strings.
@@ -1978,10 +1979,12 @@ function gymSetsFor(exId, dateStr) {
 }
 function gymLastSession(exId) {
   const today = hoyLocal();
-  const dates = [...new Set((S.gym_sets || []).filter(s => s.exercise === exId && s.date < today && s.set_type !== 'warmup'&&!g226suspectSet(s)).map(s => s.date))].sort();
+  const dates = [...new Set((S.gym_sets || []).filter(s => s.exercise === exId && s.date < today && s.set_type !== 'warmup'&&g227validSet(s)&&!g226suspectSet(s)).map(s => s.date))].sort();
   if (!dates.length) return null;
   const last = dates[dates.length - 1];
-  return { date: last, sets: gymSetsFor(exId, last).filter(s=>!g226suspectSet(s)) };
+  const rows=gymSetsFor(exId,last), valid=rows.filter(s=>g227validSet(s)&&!g226suspectSet(s));
+  const planned=Number(g225get('plan_'+last,null)?.items?.find(x=>x.id===exId)?.count)||0;
+  return {date:last,sets:valid,excluded:rows.length-valid.length,planned};
 }
 function exerciseMode(exId) { return (EXERCISE_DB[exId] && EXERCISE_DB[exId].mode) || 'weight_reps'; }
 function parseTarget(range) {
@@ -2003,46 +2006,48 @@ function formatGymSet(exId, set) {
   return `${load}kg × ${value}`;
 }
 function fmtSets(exId, sets) { return sets.map(s => formatGymSet(exId, s)).join(', '); }
-function gymSuggest(exId, repsRange) {
-  const ex = EXERCISE_DB[exId] || {};
-  const mode = exerciseMode(exId);
-  const last = gymLastSession(exId);
-  const { low, high } = parseTarget(repsRange);
-  if (!last || !last.sets.length) {
-    const firstText = mode === 'duration' || mode === 'duration_weight'
-      ? 'First time — choose a controlled duration inside the target range.'
-      : mode === 'reps' || mode === 'bodyweight'
-        ? 'First time — use clean form and stay inside the target range.'
-        : 'First time — pick a load you can fully control for the whole rep range.';
-    return { weight:'', reps:'', text:firstText };
+function gymSuggest(exId, repsRange, planned=0) {
+  const ex=EXERCISE_DB[exId]||{},mode=exerciseMode(exId),timed=mode.startsWith('duration');
+  const last=gymLastSession(exId),todayRows=gymSetsFor(exId,hoyLocal()),current=todayRows.filter(s=>g227validSet(s)&&!g226suspectSet(s));
+  const {low,high}=parseTarget(repsRange),step=+ex.step||1;
+  const latest=todayRows.length?current:last?.sets||[],latestSet=latest.at(-1);
+  const base={weight:latestSet?.weight??'',reps:latestSet?.reps??'',text:''};
+  const pain=gym225ActivePain();
+  if(pain)return {...base,text:'Pain reported. Avoid painful loading; review recovery before progressing.'};
+  if(todayRows.length!==current.length)return {...base,text:'Review flagged sets before evaluating progression.'};
+  const effort=g227effortSignal(latest);
+  if(!timed&&effort.high)return {...base,text:`${current.length?'High effort':'Last session · high effort'} · ${effort.near}/${effort.known} logged RIR at 0–1 (${effort.failure} at RIR 0).`};
+  const top=latest.length>0&&latest.every(s=>+s.reps>=high),withReserve=top&&latest.length>=Math.max(planned||0,todayRows.length?0:last?.planned||0)&&!(todayRows.length?0:last?.excluded)&&latest.every(s=>s.set_type==='work'&&(timed||g227validRIR(s.rir)&&+s.rir>=2));
+  if(todayRows.length){
+    // Today's guidance uses today's sets. No fixed warning or forced load change.
+    if(planned>0&&current.length>=planned&&withReserve)return {...base,text:timed?'Top duration reached · review next session.':'Top range with reserve · consider progression next session.'};
+    if(planned>0&&current.length>=planned&&top&&!timed&&latest.some(s=>!g227validRIR(s.rir)||s.set_type!=='work'))return {...base,text:'Top range reached · effort not fully recorded.'};
+    return base;
   }
-  const lastSet = last.sets[last.sets.length - 1];
-  const allHitTop = last.sets.every(s => (+s.reps || 0) >= high && (mode.startsWith('duration') || (s.rir != null && Number(s.rir) >= 2)));
-  const step = +ex.step || 1;
-  if(gym225ActivePain())return {weight:lastSet.weight||'',reps:lastSet.reps||low,text:'Pain reported. Avoid painful loading; do not push progression until recovery is clear.'};
-  if(!mode.startsWith('duration') && last.sets.some(s=>s.rir!=null&&Number(s.rir)<=1))return {weight:lastSet.weight||'',reps:lastSet.reps||low,text:'Recent sets were close to failure. Keep or reduce load; prioritize technique and recovery.'};
-  if(!mode.startsWith('duration') && !allHitTop && last.sets.every(s=>(+s.reps||0)>=high))return {weight:lastSet.weight||'',reps:high,text:'Top range reached. Keep the load and record RIR; increase only when reserve and technique are adequate.'};
-  if (mode === 'duration' || mode === 'duration_weight') {
-    const next = Math.max(low, (+lastSet.reps || low) + step);
-    return { weight:lastSet.weight || '', reps:next, text:`Aim for ${next}s with the same quality. When the top range feels controlled, choose a harder variation.` };
+  if(!latestSet){
+    return {...base,text:timed?'Choose a controlled duration inside the target range.':'Choose a load you can control within the target range.'};
   }
-  if (mode === 'reps') {
-    const next = Math.max(low, (+lastSet.reps || low) + 1);
-    return { weight:'', reps:next, text: allHitTop ? 'You reached the top range — add a harder variation or slower tempo.' : `Aim for ${next} clean reps.` };
-  }
-  if (mode === 'bodyweight') {
-    const load = +lastSet.weight || 0;
-    if (allHitTop) {
-      if (load < 0) return { weight:Math.min(0, load + step), reps:low, text:`Top range reached — reduce assistance to ${Math.abs(Math.min(0, load + step))} kg.` };
-      return { weight:load + step, reps:low, text:`Top range reached — try +${load + step} kg, or keep bodyweight with stricter form.` };
+  if(timed){
+    if(mode==='duration_weight'){
+      const next=Math.min(high,Math.max(low,+latestSet.reps+step));
+      return {...base,reps:next,text:`Aim for ${next}s at the same load.`};
     }
-    return { weight:load || '', reps:(+lastSet.reps || low) + 1, text:'Keep the same assistance or added load and aim for one more clean rep.' };
+    const next=Math.min(high,Math.max(low,+latestSet.reps+step));
+    return {...base,reps:next,text:top?'Top duration reached · keep control.':`Aim for ${next}s with control.`};
   }
-  if (allHitTop && (+lastSet.weight || 0) > 0) {
-    const next = +((+lastSet.weight || 0) + step).toFixed(1);
-    return { weight:next, reps:low, text:`Top range reached → move to ${next} kg.` };
+  if(withReserve){
+    if(mode==='reps')return {...base,weight:'',reps:high,text:'Top range with reserve · consider a harder variation.'};
+    if(mode==='bodyweight'){
+      const load=+latestSet.weight;
+      if(load<0){const next=Math.min(0,load+step);return {...base,weight:next,reps:low,text:`Top range with reserve · try ${Math.abs(next)} kg assistance.`};}
+      return {...base,weight:load+step,reps:low,text:`Top range with reserve · consider +${load+step} kg.`};
+    }
+    if(+latestSet.weight>0){const next=+((+latestSet.weight)+step).toFixed(1);return {...base,weight:next,reps:low,text:`Top range with reserve · consider ${next} kg.`};}
   }
-  return { weight:lastSet.weight || '', reps:(+lastSet.reps || low) + 1, text:`Keep ${lastSet.weight || '?'} kg and aim for one more rep.` };
+  if(top)return {...base,reps:high,text:latest.some(s=>!g227validRIR(s.rir))?'Top range reached · effort unknown.':'Top range reached · maintain control.'};
+  const lastReserve=g227validRIR(latestSet.rir)&&+latestSet.rir>=2;
+  const next=lastReserve?Math.min(high,Math.max(low,+latestSet.reps+1)):+latestSet.reps;
+  return {...base,reps:next,text:lastReserve?`Aim for ${next} controlled reps.`:`Aim within ${low}–${high} reps with control.`};
 }
 function gymScore(exId, set) {
   const mode = exerciseMode(exId), r = +set.reps || 0, w = +set.weight || 0;
@@ -2052,22 +2057,18 @@ function gymScore(exId, set) {
   if (mode === 'bodyweight') return r * 100 + w;
   return Math.max(0, w) * 1000 + r;
 }
-function gymProgression(exId) {
-  const sessions=g225exerciseSessions(exId), current=sessions.at(-1);
-  if(current?.date!==hoyLocal()||sessions.length<2)return null;
-  const change=g225compareSessions(sessions.at(-2),current,exerciseMode(exId));
-  if(change==null)return {cls:'mut',text:'Not directly comparable to last session.'};
-  if(change>.025)return {cls:'ok',text:'⬆ Comparable performance increased.'};
-  if(change<-.025)return {cls:'mut',text:'⬇ Below last session · review recovery and technique.'};
-  return {cls:'mut',text:'➡ Comparable performance stable.'};
+function gymProgression(exId,planned=0,adapted=false,sessions=g225exerciseSessions(exId)) {
+  const today=hoyLocal(),current=sessions.find(s=>s.date===today),previous=sessions.filter(s=>s.date<today).at(-1);
+  if(!current||!previous)return null;
+  return g227sessionComparison(previous,current,exerciseMode(exId),{planned,adapted});
 }
-function gymTrend(exId) {
-  const sessions=g225exerciseSessions(exId),status=g225exerciseTrend(exId,sessions);
+function gymTrend(exId,sessions=g225exerciseSessions(exId).filter(s=>s.date<hoyLocal())) {
+  const status=g225exerciseTrend(exId,sessions);
   if(status==='insufficient')return null;
-  if(status==='improved')return {cls:'ok',text:'Progress trend: improving.'};
-  if(status==='declined')return {cls:'bad',text:'Recent comparable performance declined. Review recovery and load.'};
-  if(g225exercisePlateau(exId,sessions))return {cls:'bad',text:'Possible plateau over repeated sessions. Review effort and recovery before changing exercises.'};
-  return {cls:'mut',text:'Progress trend: stable.'};
+  if(status==='improved')return {cls:'ok',text:'History trend · improving.'};
+  if(status==='declined')return {cls:'bad',text:'History trend · declining.'};
+  if(g225exercisePlateau(exId,sessions))return {cls:'bad',text:'History trend · possible plateau.'};
+  return {cls:'mut',text:'History trend · stable.'};
 }
 
 function gymDateDiffDays(a,b=hoyLocal()) { return Math.max(0,Math.floor((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000)); }
@@ -2283,15 +2284,15 @@ function renderWorkout() {
   const prefs=gymTimerPrefs(), block=gymBlockState();
   const blockLabel=block.deloadActive?`Deload until ${block.deloadUntil.slice(5)}`:`Block ${(+getGymPrefs().blockNumber||1)} · Week ${block.weeks}/${block.length}`;
   const toolbar=`<div class="gym-hunter-bar"><span>${hunterInternalIcon('layers')} TRAINING SYSTEM</span><button data-gym-timer-settings title="Timer settings">?</button><button class="gym-block-pill ${block.due?'due':''}" data-gym-block-review title="Review training block">${blockLabel}${block.due?' · Review':''}</button><small>${Object.keys(EXERCISE_DB).length} illustrated exercises · adaptive metrics</small><button data-g225-cycle title="Training cycle settings">${hunterInternalIcon('refresh-cw')} Cycle</button></div>`;
-  const banner=makeup&&wd===makeup.slot?`<div class="workout-banner">${hunterInternalIcon('calendar-clock')} <b>Make-up workout</b> · Recovering ${esc(makeup.original)} · Log sets today</div>`:wd!==todayWd?`<div class="workout-banner">📅 Viewing <b>${plan.title.replace(/^\S+\s/,'')}</b>. New sets are saved to today.</div>`:'';
+  const banner=makeup&&wd===makeup.slot?`<div class="workout-banner">${hunterInternalIcon('calendar-clock')} <b>Make-up workout</b> · Recovering ${esc(makeup.original)} · Log sets today</div>`:wd!==todayWd?`<div class="workout-banner">📅 Viewing <b>${plan.title.replace(/^\S+\s/,'')}</b>. New sets are saved to today.</div>`:gym227VacationWorkout(hoyLocal())?`<div class="workout-banner">${hunterInternalIcon('umbrella')} <b>Vacation workout</b> · Optional · Streak protected</div>`:'';
   const smart=(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')?g227smartCurrent(wd,plan,block):null;
   G227_SMART_RENDER=smart;
   const overlay=smart&&(smart.active);
   const list=overlay?smart.items.map(x=>[x.orig,x.count,x.reps,x.rest]):plan.list;
   let allDone=list.length>0;
   box.innerHTML=toolbar+banner+(smart?g227smartBar(smart):'')+list.map(([origId,baseSets,reps,rest])=>{
-    const origEx=EXERCISE_DB[origId]; if(!origEx)return''; const id=overlay?smart.items.find(x=>x.orig===origId).id:effectiveExId(wd,origId), ex=EXERCISE_DB[id]||origEx, normalSets=effectiveSetCount(wd,origId,baseSets), sets=overlay?baseSets:block.deloadActive?Math.max(1,Math.ceil(normalSets*.6)):normalSets, today=gymSetsFor(id,hoyLocal()), last=gymLastSession(id), sug=gymSuggest(id,reps), prog=gymProgression(id), trend=gymTrend(id), done=today.length>=sets; if(!done)allDone=false;
-    const swapped=id!==origId, sessionsCount=new Set((S.gym_sets||[]).filter(s=>s.exercise===id).map(s=>s.date)).size, suggestVariation=!swapped&&sessionsCount>=8&&altsFor(id).length>0&&(!trend||trend.cls!=='ok');
+    const origEx=EXERCISE_DB[origId]; if(!origEx)return''; const id=overlay?smart.items.find(x=>x.orig===origId).id:effectiveExId(wd,origId), ex=EXERCISE_DB[id]||origEx, normalSets=effectiveSetCount(wd,origId,baseSets), sets=overlay?baseSets:block.deloadActive?Math.max(1,Math.ceil(normalSets*.6)):normalSets, today=gymSetsFor(id,hoyLocal()), last=gymLastSession(id), adapted=!!overlay&&sets<(smart.master?.find(x=>x.orig===origId)?.count??sets), sessions=g225exerciseSessions(id),history=sessions.filter(s=>s.date<hoyLocal()), sug=gymSuggest(id,reps,sets), prog=gymProgression(id,sets,adapted,sessions), trend=gymTrend(id,history), done=today.length>=sets; if(!done)allDone=false;
+    const swapped=id!==origId, variationReason=!overlay&&!swapped&&!today.length&&!(g227smartConfig().favorites||[]).includes(id)&&altsFor(id).length>0?g227variationReason(id,history):null;
     let rows=(S.gym_sets||[]).filter(s=>s.exercise===id&&s.date===hoyLocal()&&s.set_type==='warmup').map(s=>`<div class="set-row set-done"><span class="set-n">Warm-up</span><span class="set-val">${formatGymSet(id,s)}</span><button class="set-undo" data-undo="${s.id}" aria-label="Undo warm-up">${hunterInternalIcon('x')}</button></div>`).join(''); const shown=Math.max(sets,today.length);
     for(let i=0;i<shown;i++){
       if(i<today.length){const set=today[i];rows+=`<div class="set-row set-done"><span class="set-n">Set ${i+1}</span><span class="set-val">${formatGymSet(id,set)}${set.rir!=null?` · RIR ${set.rir}`:''}${g226suspectSet(set)?' · Review reps':''}</span><button class="set-undo" data-undo="${set.id}">✕</button></div>`;}
@@ -2300,7 +2301,7 @@ function renderWorkout() {
     }
     if(today.length>=shown)rows+=gymInputRow(id,shown,today[today.length-1]?.weight||'', '', true);
     const canRemove=sets>Math.max(1,today.length), ctrl=overlay?'':`<div class="set-ctrl">${canRemove?`<button class="set-adj" data-adj="-1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">− Set</button>`:'<span></span>'}<button class="set-adj" data-adj="1" data-wd="${wd}" data-orig="${origId}" data-base="${baseSets}">+ Set</button></div>`;
-    return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-g225-ex="${id}" aria-label="Exercise details" title="Exercise details">ⓘ</button>${overlay?'':`<button class="replace-btn" data-replace="${origId}" data-wd="${wd}" aria-label="Replace exercise" title="Replace exercise">${hunterInternalIcon('refresh-cw')}</button>`}${swapped&&!overlay?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}" aria-label="Restore original exercise" title="Restore original exercise">${hunterInternalIcon('undo-2')}</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}<div class="ex-suggest">${hunterInternalIcon('target')} ${sug.text}</div>${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${!overlay&&suggestVariation?`<div class="ex-variation">Variation recommended · <button type="button" class="link-like" data-replace="${origId}" data-wd="${wd}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
+    return `<div class="ex-card hunter-ex ${done?'ex-done':''}" data-ex="${id}" data-rest="${rest}" data-planned-sets="${sets}"><div class="ex-top"><img class="ex-img" loading="lazy" src="${GYM_IMG}${ex.img}/0.jpg" alt="${esc(ex.n)}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${GYM_IMG}${GYM_GROUP_IMG[ex.grp]||'Pushups'}/0.jpg'}else this.classList.add('noimg')"><div class="ex-head"><div class="ex-name">${ex.n}${done?'<span class="ex-check">✓</span>':''}</div><div class="ex-mus">${ex.m} · ${ex.eq}${swapped?' · <span class="swap-tag">replaced</span>':''}</div><div class="ex-target">${sets} sets · ${targetLabel(id,reps)} · rest ${rest}s</div></div><div class="ex-actions"><button class="replace-btn" data-g225-ex="${id}" aria-label="Exercise details" title="Exercise details">ⓘ</button>${overlay?'':`<button class="replace-btn" data-replace="${origId}" data-wd="${wd}" aria-label="Replace exercise" title="Replace exercise">${hunterInternalIcon('refresh-cw')}</button>`}${swapped&&!overlay?`<button class="restore-btn" data-restore="${origId}" data-wd="${wd}" aria-label="Restore original exercise" title="Restore original exercise">${hunterInternalIcon('undo-2')}</button>`:''}</div></div><div class="ex-coach">${last?`<div class="ex-last">Last ${last.date.slice(5)} · ${fmtSets(id,last.sets)}</div>`:'<div class="ex-last mut">No history — today sets your baseline.</div>'}${sug.text?`<div class="ex-suggest">${hunterInternalIcon('target')} ${sug.text}</div>`: ''}${prog?`<div class="ex-prog ${prog.cls}">${prog.text}</div>`:''}${trend&&!variationReason?`<div class="ex-trend ${trend.cls}">${trend.text}</div>`:''}${variationReason?`<div class="ex-variation">${esc(variationReason)} · <button type="button" class="link-like" data-replace="${origId}" data-wd="${wd}" title="${esc(variationReason)}">review options</button></div>`:''}</div><div class="ex-sets">${rows}</div>${ctrl}</div>`;
   }).join('');
   if(allDone&&(GYM_PLAN_SEL==null||GYM_PLAN_SEL==='today')&&wd===todayWd&&GYM_CELEBRATED_DATE!==hoyLocal()&&!gymCelebratedToday()){GYM_CELEBRATED_DATE=hoyLocal();markGymCelebratedToday().catch(()=>{GYM_CELEBRATED_DATE=null;toast('Could not save the training cycle. Reopen Gym to retry.','warn');});showWorkoutCelebration();}
 }
@@ -5369,7 +5370,24 @@ function lifeDatedShift(iso){
   while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=day)lo=mid+1;else hi=mid;}
   return lo?S.profile['life_shift_date_'+dates[lo-1]]:(seed.defaults?.[wd]||'libre');
 }
-function lifeShiftForDate(iso){return isLifeRestDate(iso)?'descanso':lifeDatedShift(iso);}
+function lifeShiftForDate(iso){return lifeBaseRestDate(iso)?'descanso':lifeDatedShift(iso);}
+// Vacation is not a weekly shift. Active periods extend until OFF, and closed
+// periods remain neutral even if the user changes Work week later.
+function lifeVacationState(){
+  try{
+    const state=JSON.parse(S.profile?.life_vacation_v227||'null');
+    if(state&&Array.isArray(state.periods))return state;
+  }catch{}
+  return {active:false,since:null,periods:[]};
+}
+function lifeVacationMode(iso){
+  const v=lifeVacationState();
+  return !!(v.active&&v.since&&iso>=v.since);
+}
+function lifeVacationProtected(iso){
+  const day=String(iso||'').slice(0,10),v=lifeVacationState();
+  return !!day&&(!!(v.active&&v.since&&day>=v.since)||v.periods.some(p=>p.start<=day&&day<=p.end));
+}
 // Work week uses Colombia time, matching todo_life_today() on the server.
 function lifeWorkToday(now=new Date()){
   return new Date(now.getTime()-5*60*60*1000).toISOString().slice(0,10);
@@ -5405,12 +5423,13 @@ function renderLifeWorkWeek(force=true){
   grid.innerHTML=lifeWorkWeekHTML(today);
   grid.dataset.renderedDay=today;
 }
-function isLifeRestDate(iso) {
+function lifeBaseRestDate(iso) {
   const day = String(iso || '').slice(0, 10);
   if (!day) return false;
   if (lifeRestDates().has(day) || lifeRestHistoryDates().has(day)) return true;
   return lifeDatedShift(day)==='descanso';
 }
+function isLifeRestDate(iso){return lifeVacationProtected(iso)||lifeBaseRestDate(iso);}
 async function saveLifeRestDate(iso) {
   if (!iso) return;
   const dates = lifeRestDates();
@@ -5439,7 +5458,8 @@ function rachaHabito(habitId, marks, extraSkipDays = []) {
   // si hoy no está marcado, empezar a contar desde ayer (no rompe la racha aún)
   const hoyKey = `${habitId}|${localISO(d)}`;
   if (!marks.has(hoyKey)) d.setDate(d.getDate() - 1);
-  for (let k = 0; k < 400; k++) {
+  const first=[...marks].filter(k=>String(k).startsWith(`${habitId}|`)).map(k=>String(k).split('|')[1]).sort()[0];
+  for (; first&&localISO(d)>=first;) {
     const dow = d.getDay();
     const iso = localISO(d);
     if (dow === 0 || extraSkipDays.includes(dow) || isLifeRestDate(iso)) { d.setDate(d.getDate() - 1); continue; }   // domingos, descansos del hábito y Rest excepcionales de Life no rompen ni cuentan la racha
@@ -5512,7 +5532,7 @@ function latestUnclosedPastHabitMonth() {
   let cursor = shiftHabitMonth(current, -1);
   let guard = 0;
   while (cursor >= earliest && guard++ < 120) {
-    if (!closedHakiMonth(habitMonthLabel(cursor))) return cursor;
+    if (!closedHakiMonth(habitMonthLabel(cursor))&&monthlyHakiSnapshot(cursor).denominator>0) return cursor;
     cursor = shiftHabitMonth(cursor, -1);
   }
   return null;
@@ -5579,11 +5599,12 @@ function renderHabitos() {
     html += `<tr><td class="hname">${h.name}${fuego} <button class="del-x" data-type="habit" data-id="${h.id}">${hunterInternalIcon('x')}</button></td>`;
     for (let d = 1; d <= daysInMonth; d++) {
       const day = `${ym}-${String(d).padStart(2, '0')}`;
-      const on = marks.has(`${h.id}|${day}`);
+      const vacation = lifeVacationProtected(day);
+      const on = !vacation && marks.has(`${h.id}|${day}`);
       const future = day > hoyLocal();
       const today = day === hoyLocal();
-      html += `<td class="cell ${on ? 'on' : ''} ${today ? 'today' : ''} ${future ? 'future' : ''}"
-               data-h="${h.id}" data-day="${day}" ${future ? 'aria-disabled="true" title="Future days cannot be completed yet"' : ''}>${on ? 'x' : ''}</td>`;
+      html += `<td class="cell ${on ? 'on' : ''} ${today ? 'today' : ''} ${future ? 'future' : ''} ${vacation?'vacation-neutral':''}"
+               data-h="${h.id}" data-day="${day}" ${vacation?'aria-disabled="true" title="Vacation · neutral day"':future?'aria-disabled="true" title="Future days cannot be completed yet"':''}>${vacation?'—':on?'x':''}</td>`;
     }
     html += '</tr>';
   });
@@ -5591,12 +5612,14 @@ function renderHabitos() {
 
   $('#habitStats').innerHTML = `
     <div class="card green"><label>Marks in ${monthName}</label><strong>${done}</strong></div>
-    <div class="card gold"><label>Haki completion</label><strong>${pct(globalPct)}</strong></div>
+    <div class="card gold"><label>Haki completion</label><strong>${snapshot.denominator?pct(globalPct):'—'}</strong></div>
     <div class="card"><label>Active days</label><strong>${snapshot.eligibleDays} / ${elapsed}</strong></div>`;
   const closeBtn = $('#closeMonth');
   closeBtn.dataset.pct = globalPct;
   closeBtn.dataset.label = monthName;
   closeBtn.dataset.month = ym;
+  closeBtn.disabled = !snapshot.denominator;
+  closeBtn.title = snapshot.denominator?'':'No eligible Habit days in this month';
   closeBtn.textContent = closed ? 'Update month → Haki history' : (ym < currentYm ? 'Close past month → Haki history' : 'Close month → Haki history');
 
   if (!habitRetroNoticeShown && unclosed && isCurrent) {
@@ -5620,11 +5643,13 @@ $('#habitMonthTitle')?.parentElement?.addEventListener('click', (e) => {
 $('#habitGrid').addEventListener('click', async (e) => {
   const c = e.target.closest('.cell');
   if (!c) return;
+  if (lifeVacationProtected(c.dataset.day)){toast('Vacation day · streak protected.','warn');return;}
   if (c.dataset.day > hoyLocal()) {
     toast('Future days cannot be marked as completed yet.', 'warn');
     return;
   }
-  await api('/api/habit', { body: { habit_id: +c.dataset.h, day: c.dataset.day } });
+  try{await api('/api/habit', { body: { habit_id: +c.dataset.h, day: c.dataset.day } });}
+  catch(err){toast(err.message||'Could not update Habit. Refreshing Life.','warn');await load();return;}
   const key = `${c.dataset.h}|${c.dataset.day}`;
   S.marks = S.marks || [];
   const i = S.marks.indexOf(key);
@@ -5638,6 +5663,7 @@ $('#habitGrid').addEventListener('click', async (e) => {
 
 $('#closeMonth').addEventListener('click', async (e) => {
   const { label, pct: p, month } = e.target.dataset;
+  if(!monthlyHakiSnapshot(month).denominator)return;
   const previous = closedHakiMonth(label);
   const action = previous ? 'update' : 'save';
   const extra = previous
@@ -6280,7 +6306,7 @@ function goalLifeSignals(goal) {
   const careers = (S.careers || []).filter(c => String(c.goal_id || '') === String(goal.id));
   const today = S.today || hoyLocal();
   const routines = (S.rdone || []).filter(x => String(x).startsWith(today + '|')).length;
-  const marks = (S.marks || []).filter(x => String(x).endsWith('|' + today)).length;
+  const marks = lifeVacationProtected(today)?0:(S.marks || []).filter(x => String(x).endsWith('|' + today)).length;
   const courses = (S.courses_done || []).filter(c => careers.some(k => String(k.id) === String(c.career_id))).length;
   return { careers, routines, marks, courses };
 }
@@ -7564,7 +7590,8 @@ function effectiveCurrentHabitRun(habit, marks) {
   const d = new Date();
   const todayKey = `${habit.id}|${localISO(d)}`;
   if (!marks.has(todayKey)) d.setDate(d.getDate() - 1);
-  for (let k = 0; k < 400; k++) {
+  const first=[...marks].filter(k=>String(k).startsWith(`${habit.id}|`)).map(k=>String(k).split('|')[1]).sort()[0];
+  for (; first&&localISO(d)>=first;) {
     const iso = localISO(d), dow = d.getDay();
     if (dow === 0 || extraSkip.includes(dow) || isLifeRestDate(iso)) { d.setDate(d.getDate() - 1); continue; }
     if (!marks.has(`${habit.id}|${iso}`)) break;
@@ -7620,7 +7647,7 @@ function expectedRecoveryMissions(scanDays=7) {
     const iso=daysAgoISO(n), wd=weekdayFromISO(iso);
     const shiftKey=lifeShiftForDate(iso);
     if(!shiftKey)continue; // legacy shift unknown: preserve existing missions, never invent new ones
-    if(shiftKey==='descanso'||lifeRestHistoryDates().has(iso)) continue;
+    if(isLifeRestDate(iso)) continue;
     const plan=actividadesDelDia(wd,shiftKey,iso);
     if(plan.rest) continue;
     const acts=(plan.acts||[]).filter(a=>!hiddenWeek.has(`${wd}|${a.key}`)&&!hiddenDay.has(`${iso}|${a.key}`));
@@ -7711,6 +7738,32 @@ async function openPendingMissions(){
   await modal({icon:hunterInternalIcon('scroll-text'),title:`Pending Missions · ${pending.length}`,text:`<div class="recovery-modal-tools"><details class="recovery-help"><summary title="How Pending Missions work" aria-label="How Pending Missions work">?</summary><div>${helpText}</div></details><button class="recovery-retry-btn" data-recovery-retry title="Retry pending mission sync" aria-label="Retry pending mission sync">↻ <span>Retry</span></button></div><details open class="recovery-section"><summary>⚠ Pending · ${pending.length}</summary>${pendingHtml}</details><details class="recovery-section"><summary>✓ Recovered · ${recovered.length}</summary>${recoveredHtml}</details>`,okText:'Close'});
 }
 
+let lifeVacationBusy=false;
+function renderLifeVacation(){
+  const routine=document.getElementById('routineDay');
+  if(!routine||!S)return;
+  let box=document.getElementById('lifeVacationControl');
+  if(!box){box=document.createElement('div');box.id='lifeVacationControl';routine.before(box);}
+  const v=lifeVacationState(),today=lifeWorkToday(),active=!!v.active;
+  box.className='life-vacation-control'+(active?' is-active':'');
+  const status=active?'Streaks protected · Since '+v.since.slice(8)+'/'+v.since.slice(5,7):lifeVacationProtected(today)?'Normal routine · Today is protected':'Normal routine';
+  box.innerHTML=`<div class="life-vacation-info"><span class="life-vacation-icon">${hunterInternalIcon('umbrella')}</span><div class="life-vacation-copy"><strong>Vacation</strong><small>${status}</small></div></div><button type="button" class="life-vacation-switch" role="switch" aria-label="Vacation mode" aria-checked="${active}" ${lifeVacationBusy?'disabled':''}><span class="life-vacation-switch-track"><span></span></span><span class="life-vacation-switch-label">${active?'On':'Off'}</span></button>`;
+  box.querySelector('button').onclick=async()=>{
+    if(lifeVacationBusy||_routineBusy)return;
+    lifeVacationBusy=true;renderLifeVacation();
+    try{
+      const result=await api('/api/life/vacation',{body:{active:!active}});
+      if(!result.vacation)throw Error('Vacation state was not returned');
+      S.profile=S.profile||{};S.profile.life_vacation_v227=JSON.stringify(result.vacation);
+      recoverySyncedFor='';recoverySyncFailedFor='';
+      const pick=document.getElementById('dayPick');if(pick){const todayOption=[...pick.options].find(o=>String(o.value).startsWith(hoyLocal()+'|'));pick.value=todayOption?.value||'';}
+      renderLifeVacation();renderRoutineDay();renderHabitos();renderRecoverySummary();renderGym();
+      toast(result.vacation.active?'Vacation on · Your streaks are protected.':'Vacation off · Normal routine resumes. Today stays protected.');
+      await load();
+    }catch(err){toast(err.message||'Could not update Vacation. Please refresh.','err');}
+    finally{lifeVacationBusy=false;renderLifeVacation();}
+  };
+}
 function renderLife() {
   mountGiftButtons();
   const studioButton=document.getElementById("manageLifeActivitiesBtn");if(studioButton)studioButton.innerHTML=hunterInternalIcon("calendar-days")+" Activity Studio";
@@ -7733,6 +7786,7 @@ function renderLife() {
   // si la selección previa sigue existiendo (mismo día), mantenerla; si no, default a HOY
   if (prev && [...pick.options].some(o => o.value === prev)) pick.value = prev;
   pick.onchange = renderRoutineDay;
+  renderLifeVacation();
   renderRoutineDay();
   renderRecoverySummary();
   syncRecoveryMissions();
@@ -8826,17 +8880,27 @@ async function giftCheck(button){
 }
 
 
+function lifeVacationActivities(iso,wd){
+  const route=immersionDay(iso)?.route||englishWeeklyRoute(wd);
+  return [
+    {key:'leer',title:'Read',d:'Read at your own pace. Save your book progress.',vacationIcon:'book-open'},
+    {key:'gym',title:'Gym',d:'Train at the gym if you feel like it. Log your real sets.',vacationIcon:'dumbbell'},
+    {key:'ingles',title:'English — '+englishDailyName(route),d:'Practice English if you have time.',vacationIcon:'languages'},
+    {key:'estudio',title:'Programming / Study',d:'Advance a course or practice at your own pace.',vacationIcon:'code'}
+  ].map(a=>({...a,t:'Free',optional:true}));
+}
 function lifeRoutinePlan(iso,wd,overrides=null){
+  const vacation=lifeVacationMode(iso);
   const shiftKey = lifeShiftForDate(iso) || 'libre';
-  const { rest, acts, msg } = actividadesDelDia(wd, shiftKey, iso);
+  const { rest, acts, msg } = vacation?{rest:true,acts:lifeVacationActivities(iso,wd),msg:''}:actividadesDelDia(wd, shiftKey, iso);
   // ocultar principales: por fecha exacta (puntual) o por weekday (recurrente)
   const hiddenWeek = new Set(S.routine_hidden || []);
   const hiddenDay = new Set(S.routine_hidden_day || []);
-  let lista = acts.filter(a => !hiddenWeek.has(`${wd}|${a.key}`) && !hiddenDay.has(`${iso}|${a.key}`));
+  let lista = acts.filter(a => vacation||(!hiddenWeek.has(`${wd}|${a.key}`) && !hiddenDay.has(`${iso}|${a.key}`)));
   // extras: por fecha exacta (day == iso), por weekday, o globales (weekday -1 y sin day)
   // Las Mon-Fri (-2) NO aparecen en día de descanso (respeta tu descanso).
   const esDescanso = (shiftKey === 'descanso');
-  const extras = (S.routine_extra || []).filter(x => x.todo_id?todoLifeVisible(x,iso):
+  const extras = (S.routine_extra || []).filter(x => vacation?(x.todo_id?todoLifeVisible(x,iso):!!x.day&&x.day===iso):x.todo_id?todoLifeVisible(x,iso):
     (x.day && x.day === iso) ||
     (!x.day && (x.weekday === -1 ||
                 (x.weekday === -2 && wd <= 4 && !esDescanso) ||
@@ -8844,7 +8908,7 @@ function lifeRoutinePlan(iso,wd,overrides=null){
                 x.weekday === wd)));
   for (const x of extras) {
     const note=x.todo_id?{todoId:x.todo_id,todoDay:x.day}:{};
-    lista.push({ t: x.time || '—', title: x.title, d: x.todo_id?esc(x.descr||''):x.descr||'', key: 'extra_' + x.id, extraId: x.id, ...note });
+    lista.push({ t: x.time || '—', title: x.title, d: x.todo_id?esc(x.descr||''):x.descr||'', key: 'extra_' + x.id, extraId: x.id, ...(vacation?{optional:true}:{}), ...note });
   }
   const [yy, mm, dd] = iso.split('-').map(Number);
   // Periodic chores are independent of daily habits and Recovery.
@@ -8856,7 +8920,7 @@ function lifeRoutinePlan(iso,wd,overrides=null){
     const keys=new Set(lifeBedroomExtras(iso,true).map(x=>'extra_'+x.id));
     lista=lista.filter(a=>!keys.has(a.key));
   }
-  for(const chore of lifePeriodicChores(iso,bedroomExtra,bedroomAliases)){
+  for(const chore of (vacation?[]:lifePeriodicChores(iso,bedroomExtra,bedroomAliases))){
     if(hiddenWeek.has(`${wd}|${chore.key}`)||hiddenDay.has(`${iso}|${chore.key}`))continue;
     if(!lista.some(a=>a.key===chore.key))lista.push(chore);
   }
@@ -8864,7 +8928,7 @@ function lifeRoutinePlan(iso,wd,overrides=null){
   try {
     const gymData = JSON.parse((S.profile || {}).gym_data || '{}');
     const startG = gymData.start || (gymData.baseline && gymData.baseline.date);
-    if (startG) {
+    if (startG&&!vacation) {
       const [sy, sm, sd] = startG.split('-').map(Number);
       const diffG = Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(sy, sm - 1, sd)) / 86400000);
       if (diffG >= 0 && diffG % 7 === 0 && !hiddenDay.has(`${iso}|gymmeasure`)) {
@@ -8883,12 +8947,14 @@ function lifeRoutinePlan(iso,wd,overrides=null){
   lista.push(...giftLifeRows(iso));
   // V170: apply permanent name/description/deletion overrides to every system activity,
   // including generated reminders. Extras and recovery missions keep their own records.
-  lista = lista.map(a => (a.extraId || a.recoveryId || a.gift) ? a : applyLifeActivityOverride(a)).filter(Boolean);
+  lista = lista.map(a => (a.extraId || a.recoveryId || a.gift || vacation) ? a : applyLifeActivityOverride(a)).filter(Boolean);
+  // After OFF on the same date, normal agenda resumes but is still voluntary.
+  if(lifeVacationProtected(iso))lista=lista.map(a=>a.recoveryId||a.gift?a:{...a,optional:true});
   // aplicar overrides de hora (la lista se reordena sola con la nueva hora)
-  lista.forEach(a => { a.t = a.recoveryId ? a.t : effTime(a.key, iso, a.t, overrides); });
+  lista.forEach(a => { a.t = a.recoveryId||a.vacationIcon ? a.t : effTime(a.key, iso, a.t, overrides); });
   // ORDENAR TODO por hora real (los textos como Sleep/Afternoon/Night van al final en orden lógico)
   lista.sort((a, b) => horaOrden(a.t) - horaOrden(b.t));
-  return {rest,lista,msg,shiftKey};
+  return {rest,lista,msg,shiftKey,vacation};
 }
 
 function renderRoutineDay() {
@@ -8897,7 +8963,7 @@ function renderRoutineDay() {
   const [iso, wdStr] = val.split('|');
   const wd = +wdStr;
   CUR_WD = wd;
-  const {rest,lista,msg,shiftKey}=lifeRoutinePlan(iso,wd);
+  const {rest,lista,msg,shiftKey,vacation}=lifeRoutinePlan(iso,wd);
   const studioOverrides=getTimeOv();
   const done = new Set(S.rdone || []);
   let html = '';
@@ -8916,7 +8982,7 @@ function renderRoutineDay() {
         : `<button class="hide-main" data-wd="${wd}" data-day="${iso}" data-key="${a.key}" title="Remove / replace">✕</button>`;
     return `<div class="routine-block ${a.work ? 'work' : ''} ${a.optional ? 'optional-activity' : ''} ${a.recoveryId ? 'recovery-mission' : ''} ${isDone ? 'done' : ''}">
       <span class="rb-time">${a.t}</span>
-      <div class="rb-body"><div class="rb-title">${studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.todoId&&!isDone?` <span class="life-todo-tag">${iso>a.todoDay?'Pending since '+esc(a.todoDay):'To-do'}</span>`:''}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} <button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${a.periodicKey?`<button type="button" class="life-chore-frequency-btn" data-life-chore-frequency="${a.periodicKey}" title="Edit reminder frequency" aria-label="Edit reminder frequency" style="display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;min-width:25px;min-height:25px;padding:3px;border:0;background:transparent;color:var(--muted,#aab3bf);cursor:pointer;vertical-align:middle;box-sizing:border-box">${hunterInternalIcon('calendar-days')}</button>`:''} ${delBtn}</div><div class="rb-desc">${a.d}</div></div>
+      <div class="rb-body"><div class="rb-title">${a.vacationIcon? hunterInternalIcon(studioMeta(studioOverrides,iso,a.key).icon||a.vacationIcon)+' '+esc(a.title):studioTitle(a,studioMeta(studioOverrides,iso,a.key))}${!a.vacationIcon&&studioMeta(studioOverrides,iso,a.key).minutes?` <span class="studio-duration">${Number(studioMeta(studioOverrides,iso,a.key).minutes)} min</span>`:""}${a.todoId&&!isDone?` <span class="life-todo-tag">${iso>a.todoDay?'Pending since '+esc(a.todoDay):'To-do'}</span>`:''}${a.optional ? ' <span class="optional-life-badge">OPTIONAL</span>' : ''} ${a.vacationIcon?'':`<button class="edit-time" data-key="${a.key}" data-day="${iso}" data-cur="${a.t}" title="Edit time">${hunterInternalIcon('clock')}</button> ${a.recoveryId ? '' : `<button class="edit-activity" ${a.extraId ? `data-life-extra-edit="${a.extraId}"` : `data-life-activity-edit="${a.key}" data-life-title="${esc(a.title)}" data-life-desc="${esc(a.d)}"`} title="Edit activity">${hunterInternalIcon('pencil')}</button>`} ${a.periodicKey?`<button type="button" class="life-chore-frequency-btn" data-life-chore-frequency="${a.periodicKey}" title="Edit reminder frequency" aria-label="Edit reminder frequency" style="display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;min-width:25px;min-height:25px;padding:3px;border:0;background:transparent;color:var(--muted,#aab3bf);cursor:pointer;vertical-align:middle;box-sizing:border-box">${hunterInternalIcon('calendar-days')}</button>`:''} ${delBtn}`}</div><div class="rb-desc">${a.d}</div></div>
       <button class="rb-check ${isDone ? 'on' : ''}" data-day="${iso}" data-act="${a.recoveryId ? a.sourceAct : a.key}" ${a.recoveryId ? `data-recovery-complete="${a.recoveryId}" data-recovery-original="${a.recoveryOriginal}"` : ''}>${isDone ? '✓' : ''}</button>
     </div>`;
   }).join('');
@@ -8926,7 +8992,8 @@ function renderRoutineDay() {
   const hint = $('#freeTimeHint');
   if (hint) {
     const sh = SHIFTS[shiftKey];
-    if (!sh || !sh.work) {
+    if(vacation){hint.textContent='Vacation · Activities are voluntary. No new streak or Recovery debt.';}
+    else if (!sh || !sh.work) {
       hint.innerHTML = '💡 This is a light/free day — you have plenty of room. Add anything you like.';
     } else {
       const [ini, fin] = sh.work;
@@ -9377,7 +9444,7 @@ document.addEventListener('click', async (e) => {
   const missionWd = weekdayFromISO(missionDay);
   const marcando = recovery ? true : !c.classList.contains('on');
   const linkedTodo=act?.startsWith('extra_')&&(S.routine_extra||[]).find(x=>Number(x.id)===Number(act.slice(6))&&x.todo_id);
-  if(linkedTodo&&day>hoyLocal()){toast('Complete this activity on the actual day.','warn');return;}
+  if((linkedTodo||lifeVacationProtected(day))&&day>hoyLocal()){toast('Complete this activity on the actual day.','warn');return;}
 
   if (marcando) {
     // V121 · English opens one persistent Language Hunter mission modal.
@@ -9390,7 +9457,7 @@ document.addEventListener('click', async (e) => {
     // the career/Goal stage percentage; only explicit stage conquest does that.
     if (act === 'estudio') {
       const focused = (S.careers || []).filter(x => Number(x.active) === 1 && !/ingl|english/i.test(String(x.name || ''))).slice(0, 2);
-      if (!focused.length) {
+      if (!focused.length&&!(lifeVacationProtected(day)&&!recovery)) {
         toast('This Study mission is no longer in Focus. Refreshing Life.');
         await load();
         return;
@@ -9418,7 +9485,7 @@ document.addEventListener('click', async (e) => {
           source:course.title,
           tags:[active?.name || 'Study',course.title]
         });
-      } else {
+      } else if(!(lifeVacationProtected(day)&&!recovery)) {
         toast('Add an active course to one of your focused careers before logging study progress.');
         return;
       }
@@ -9502,6 +9569,7 @@ function habitosDeActividad(act, day='') {
   return [];
 }
 async function sincronizarHabito(act, day, marcado) {
+  if(lifeVacationProtected(day))return;
   const habitNames = habitosDeActividad(act, day);
   if (!habitNames.length) return;   // actividad libre, no afecta hábitos
   // hechas hoy según rdone (S aún no incluye el cambio recién hecho), + el cambio actual
