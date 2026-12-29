@@ -13,10 +13,11 @@ class BedroomPlannerTests(unittest.TestCase):
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const src=fs.readFileSync(process.argv[1],'utf8');
 const S={routine_extra:[],rdone:[],profile:{}};
-const c=vm.createContext({S,console,assert,HUNTER_ACTIVITY_ICONS:{},isLifeRestDate:()=>false,
+const c=vm.createContext({S,console,assert,HUNTER_ACTIVITY_ICONS:{},isLifeRestDate:()=>false,lifeShiftForDate:()=>'libre',
   actividadesDelDia:()=>({rest:false,acts:[],msg:''}), recoveryPending:()=>[],
   applyLifeActivityOverride:a=>a, effTime:(_k,_iso,t)=>t, horaOrden:()=>0,
   todoLifeVisible:(x,iso)=>x.day===iso, esc:String});
+vm.runInContext(src.slice(src.indexOf('function lifeVacationState()'),src.indexOf('// Work week uses Colombia time')),c);
 vm.runInContext(src.slice(src.indexOf('const LIFE_CHORES_START='),src.indexOf('function renderRoutineDay()')),c);
 vm.runInContext(`
 const sat='2026-12-19',sun='2026-12-20',mon='2026-12-21',next='2026-12-26';

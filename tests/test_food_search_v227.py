@@ -165,7 +165,8 @@ let removed=false;
 const home={after(b){buttons[b.id]=b;},parentElement:{classList:{add(){}}}};
 const document={getElementById:id=>id==='openTodoBtn'?home:id==='lifeGiftPlannerBtn'?{remove(){removed=true;}}:buttons[id],querySelector:()=>({classList:{remove(){}}}),createElement:()=>({})};
 const S={routine_extra:[],rdone:[],profile:{gym_data:JSON.stringify({start:'2026-12-11',trainerCheckins:[{date:'2026-12-11'}]})}};
-const c=vm.createContext({S,console,assert,document,hunterInternalIcon:()=>'',HUNTER_ACTIVITY_ICONS:{},isLifeRestDate:()=>false,actividadesDelDia:()=>({rest:false,acts:[],msg:''}),recoveryPending:()=>[],applyLifeActivityOverride:a=>a,effTime:(_k,_iso,t)=>t,horaOrden:()=>0,esc:String});
+const c=vm.createContext({S,console,assert,document,hunterInternalIcon:()=>'',HUNTER_ACTIVITY_ICONS:{},isLifeRestDate:()=>false,lifeShiftForDate:()=>'libre',actividadesDelDia:()=>({rest:false,acts:[],msg:''}),recoveryPending:()=>[],applyLifeActivityOverride:a=>a,effTime:(_k,_iso,t)=>t,horaOrden:()=>0,esc:String});
+vm.runInContext(src.slice(src.indexOf('function lifeVacationState()'),src.indexOf('// Work week uses Colombia time')),c);
 vm.runInContext(src.slice(src.indexOf('const LIFE_CHORES_START='),src.indexOf('function renderRoutineDay()')),c);
 vm.runInContext(`
 mountGiftButtons();mountGiftButtons();
