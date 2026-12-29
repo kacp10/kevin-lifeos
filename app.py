@@ -720,6 +720,81 @@ def todo_life_date(value):
         return ''
 
 
+# Vacation is an independent, dated protection. Never rewrite work shifts,
+# existing activity completions, or Habit marks to represent time away.
+def life_vacation_state(con):
+    row = con.execute("SELECT value FROM study_profile WHERE key='life_vacation_v227'").fetchone()
+    if not row:
+        return {'active': False, 'since': None, 'periods': []}
+    value = json.loads(row['value'])
+    if not isinstance(value, dict) or type(value.get('active')) is not bool or not isinstance(value.get('periods'), list):
+        raise ValueError('Invalid saved Vacation state')
+    if value['active'] and not todo_life_date(value.get('since')):
+        raise ValueError('Invalid Vacation start date')
+    for period in value['periods']:
+        if not isinstance(period, dict) or not todo_life_date(period.get('start')) or not todo_life_date(period.get('end')) or period['start'] > period['end']:
+            raise ValueError('Invalid saved Vacation period')
+    return value
+
+
+def life_vacation_contains(state, day):
+    if not todo_life_date(day):
+        return False
+    return ((state['active'] and day >= state['since']) or
+            any(p['start'] <= day <= p['end'] for p in state['periods']))
+
+
+def life_vacation_archive(periods, start, end):
+    # Inclusive bounds. An OFF/ON on one day must not create a gap or duplicate.
+    merged = []
+    for p in sorted([*periods, {'start': start, 'end': end}], key=lambda x: x['start']):
+        if merged and date.fromisoformat(p['start']) - date.fromisoformat(merged[-1]['end']) <= timedelta(days=1):
+            merged[-1]['end'] = max(merged[-1]['end'], p['end'])
+        else:
+            merged.append(dict(p))
+    return merged
+
+
+def life_vacation_exempt_recoveries(con, state, today):
+    # Only open missions whose ORIGINAL day is protected. A prior mission
+    # scheduled during a vacation stays recoverable.
+    rows = con.execute("SELECT id,original_day FROM habit_recoveries WHERE status IN ('pending','scheduled','rest_exempt')").fetchall()
+    for row in rows:
+        if row['original_day'] <= today and life_vacation_contains(state, row['original_day']):
+            con.execute("UPDATE habit_recoveries SET status='vacation_exempt',added_to_day='',updated_at=? WHERE id=? AND status IN ('pending','scheduled','rest_exempt')",
+                        (datetime.now().isoformat(timespec='seconds'), row['id']))
+
+
+@app.post('/api/life/vacation')
+def life_vacation_set():
+    j = request.get_json(silent=True) or {}
+    if type(j.get('active')) is not bool:
+        return jsonify(error='Vacation active must be true or false'), 400
+    today = todo_life_today()
+    con = db()
+    try:
+        # Acquire the same profile row for concurrent toggles on SQLite/Postgres.
+        con.execute("INSERT INTO study_profile (key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING",
+                    ('life_vacation_v227', json.dumps({'active': False, 'since': None, 'periods': []})))
+        con.execute("UPDATE study_profile SET value=value WHERE key='life_vacation_v227'")
+        state = life_vacation_state(con)
+        if j['active'] and not state['active']:
+            state['active'], state['since'] = True, today
+        elif not j['active'] and state['active']:
+            if state['since'] > today:
+                con.rollback()
+                return jsonify(error='Vacation start is after the current date'), 409
+            state['periods'] = life_vacation_archive(state['periods'], state['since'], today)
+            state['active'], state['since'] = False, None
+        con.execute("UPDATE study_profile SET value=? WHERE key='life_vacation_v227'", (json.dumps(state),))
+        life_vacation_exempt_recoveries(con, state, today)
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    return jsonify(ok=True, vacation=state, today=today)
+
+
 def todo_life_checks(con, extra_id):
     return [dict(r)['day'] for r in con.execute(
         'SELECT day FROM routine_done WHERE activity=? ORDER BY day', (f'extra_{extra_id}',)).fetchall()]
@@ -3343,8 +3418,10 @@ def habit():
         selected = date.fromisoformat(day)
     except ValueError:
         return jsonify(error='Invalid habit date'), 400
-    if selected > date.today():
+    if selected > date.fromisoformat(todo_life_today()):
         return jsonify(error='Future habit days cannot be marked as completed'), 400
+    if life_vacation_contains(life_vacation_state(db()), day):
+        return jsonify(error='Vacation is protected: Habit marks are neutral'), 409
     cur = db().execute('SELECT 1 FROM habit_marks WHERE habit_id=? AND day=?',
                        (j['habit_id'], day)).fetchone()
     if cur:
@@ -3796,6 +3873,11 @@ def recovery_sync():
         warnings.append('rest_history_repair_skipped')
         logger.warning('Recovery historical REST repair skipped: %s', exc)
 
+    # Preserve explicit vacation protection separately from editable REST.
+    vacation = life_vacation_state(d)
+    life_vacation_exempt_recoveries(d, vacation, todo_life_today())
+    d.commit()
+
     expected_map = {}
     for raw in expected[:1500]:
         raw_ids = raw.get('habit_ids') or [raw.get('habit_id')]
@@ -3901,7 +3983,7 @@ def recovery_sync():
     for item in expected_map.values():
         habit_id = item['habit_id']; habit_ids = item['habit_ids']
         day = item['original_day']; activity = item['activity']
-        if day in rest_days:
+        if day in rest_days or life_vacation_contains(vacation, day):
             continue
         try:
             if d.execute('SELECT 1 FROM routine_done WHERE day=? AND activity=?',
@@ -3948,6 +4030,10 @@ def recovery_sync():
                            habit_id, day, activity, exc)
 
     try:
+        # Re-read once after the batch in case another device toggled Vacation
+        # while recovery sync was running. Do not add a database query per item.
+        life_vacation_exempt_recoveries(d, life_vacation_state(d), todo_life_today())
+        d.commit()
         rows = [dict(r) for r in d.execute(
             "SELECT * FROM habit_recoveries ORDER BY original_day DESC,id DESC")]
     except Exception as exc:
@@ -3975,8 +4061,8 @@ def recovery_schedule(i):
     row = dict(row)
     if row.get('status') == 'recovered':
         return jsonify(error='Mission already recovered'), 409
-    if row.get('status') == 'rest_exempt':
-        return jsonify(error='Mission belongs to a protected REST day'), 409
+    if row.get('status') in ('rest_exempt', 'vacation_exempt') or life_vacation_contains(life_vacation_state(d), row['original_day']):
+        return jsonify(error='Mission belongs to a protected rest or Vacation day'), 409
     d.execute("UPDATE habit_recoveries SET status='scheduled',added_to_day=?,updated_at=? WHERE id=?",
               (day, datetime.now().isoformat(timespec='seconds'), i))
     d.commit()
@@ -4067,6 +4153,8 @@ def recovery_complete(i):
     row = dict(row)
     if row.get('status') == 'recovered':
         return jsonify(ok=True)
+    if life_vacation_contains(life_vacation_state(d), row['original_day']):
+        return jsonify(error='Original Vacation day is protected'), 409
     if row.get('status') != 'scheduled' or row.get('added_to_day') != recovered_day:
         return jsonify(error='Mission must be scheduled for this day before completion'), 409
     raw_ids = j.get('habit_ids') or [row['habit_id']]
@@ -4114,6 +4202,8 @@ def recovery_reopen(i):
     row = dict(row)
     if row.get('status') != 'recovered':
         return jsonify(error='Only recovered missions can be reopened'), 409
+    if life_vacation_contains(life_vacation_state(d), row['original_day']):
+        return jsonify(error='Original Vacation day is protected'), 409
 
     j = request.get_json(silent=True) or {}
     raw_ids = j.get('habit_ids') or [row.get('habit_id')]
@@ -6356,6 +6446,8 @@ def gift_mutation():
 @app.post('/api/profile')
 def profile_set():
     j = request.json
+    if j.get('key') == 'life_vacation_v227':
+        return jsonify(error='Use the Vacation switch to change its state'), 400
     db().execute('INSERT OR REPLACE INTO study_profile VALUES (?,?)',
                  (j['key'], j['value']))
     db().commit()
