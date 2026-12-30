@@ -438,65 +438,119 @@ function gym225RenderHub(){const stats=document.getElementById('gymStats');if(!s
 // Existing workout listener remains in app.js; these are separate new actions.
 document.addEventListener('click',e=>{const b=e.target.closest('#workoutBox [data-g225-ex]');if(b){gym225OpenExercise(b.dataset.g225Ex);return;}if(e.target.closest('#workoutBox [data-g225-cycle]'))gym225OpenCycle();});
 // Smart Adaptive Workout · session overlays, not routine edits.
-const G227_ROTATION_POOLS=[['flyes','pec_deck','cable_cross'],['leg_curl','seated_curl'],['face_pull','rear_delt','reverse_fly'],['bb_curl','db_curl','cable_curl2','preacher','incline_curl','concentration','spider_curl'],['tri_ext','rope_overhead'],['tri_pushdown','cable_ext_1']];
+const G227_ROTATION_POOLS=[['flyes','pec_deck','cable_cross'],['leg_curl','seated_curl'],['face_pull','rear_delt','reverse_fly'],['bb_curl','db_curl','cable_curl2','preacher','incline_curl','concentration','spider_curl'],['tri_ext','rope_overhead','skullcrusher'],['tri_pushdown','cable_ext_1'],['calf','donkey_calf','seated_calf'],['straight_pull','pullover'],['hanging','reverse_crunch'],['plank','hollow_hold']];
 const G227_MAIN=new Set(['bench','incline_db','db_press','pullups','lat_pull','bb_row','cable_row','chest_row','squat','leg_press','rdl','machine_bench']);
+const G227_ROTATION_DAYS=35;
 function g227smartConfig(){return g225get('smart_config',{rotation:false,favorites:[]});}
 function g227smartStarted(date=hoyLocal()){return (S.gym_sets||[]).some(s=>s.date===date);}
-function g227smartSeconds(items){return items.length?480+items.reduce((sum,x)=>sum+60+x.count*x.seconds+Math.max(0,x.count-1)*x.rest,0):0;}
-function g227smartEstimate(id,reps){const n=String(reps).match(/\d+/g)?.map(Number)||[10];return exerciseMode(id).startsWith('duration')?Math.max(...n):Math.max(35,Math.max(...n)*4);}
+function g227smartAnchor(cfg,prefs,date=hoyLocal()){
+ const valid=d=>g225date(d)&&d<=date;
+ if(valid(cfg.rotationStart))return cfg.rotationStart;
+ if(valid(prefs.smartRotationStart))return prefs.smartRotationStart;
+ // Legacy installations derive the earliest saved rotating session, then the
+ // existing block. A new block must not reset an already running rotation.
+ const old=g225rows('plan_').filter(p=>p.date<=date&&p.smart?.rotation).map(p=>p.smart.rotationStart||p.smart.blockStart).filter(valid).sort();
+ return old[0]||(valid(prefs.blockStart)?prefs.blockStart:date);
+}
+function g227smartSeconds(items){return items.length?480+items.reduce((sum,x)=>sum+120+x.count*x.seconds+Math.max(0,x.count-1)*x.rest,0):0;}
+function g227smartEstimate(id,reps){const n=String(reps).match(/\d+/g)?.map(Number)||[10];return exerciseMode(id).startsWith('duration')?Math.max(...n):Math.max(40,Math.max(...n)*4);}
 function g227smartMaster(wd,plan,block){return plan.list.map(([orig,count,reps,rest],index)=>{const id=effectiveExId(wd,orig),n=effectiveSetCount(wd,orig,count);return {orig,id,count:block.deloadActive?Math.max(1,Math.ceil(n*.6)):n,reps,rest,seconds:g227smartEstimate(id,reps),group:EXERCISE_DB[id]?.grp||'other',essential:index<2||G227_MAIN.has(orig)};});}
 function g227smartBuild(master,mode,cfg,date,prefs,sets,guard=false){
- const favorites=new Set(cfg.favorites||[]),reasons=[],items=master.map(x=>({...x})),used=new Set(items.map(x=>x.id));
- const start=prefs.blockStart,phase=g225date(start)?Math.floor((Date.parse(date)-Date.parse(start))/86400000/35):0;
- const prior=sets.filter(s=>s.date<date&&s.set_type!=='warmup'&&+s.reps>0&&!g226suspectSet(s));
- if(cfg.rotation&&phase>=1&&!guard){
+ const favorites=new Set(cfg.favorites||[]),reasons=[],items=master.map(x=>({...x})),used=new Set(items.map(x=>x.id)),rotationChoices={};
+ const rotationStart=g227smartAnchor(cfg,prefs,date),phase=Math.max(0,Math.floor((Date.parse(date)-Date.parse(rotationStart))/86400000/G227_ROTATION_DAYS));
+ const nextRotation=g225shift(rotationStart,(phase+1)*G227_ROTATION_DAYS);
+ const prior=sets.filter(s=>s.date<date&&s.set_type!=='warmup'&&g227validSet(s)&&!g226suspectSet(s));
+ const priorPlans=g225rows('plan_').filter(p=>p.date<date&&p.smart?.rotation&&p.smart?.slot===prefs.smartSlot&&(p.smart.rotationStart||p.smart.blockStart)===rotationStart&&sets.some(s=>s.date===p.date));
+ let eligible=0,rotated=0;
+ if(cfg.rotation){
   for(const x of items){
+   // Main lifts, favorites and manually replaced master exercises are protected.
    if(x.essential||x.orig!==x.id||favorites.has(x.id))continue;
    const pool=G227_ROTATION_POOLS.find(a=>a.includes(x.id));if(!pool)continue;
-   const history=prior.filter(s=>s.exercise===x.id);
-   if(new Set(history.map(s=>s.date)).size<3)continue;
-   const compatible=pool.filter(id=>id!==x.id&&!used.has(id)&&!favorites.has(id)&&EXERCISE_DB[id]?.grp===x.group&&exerciseMode(id)===exerciseMode(x.id)&&prior.some(s=>s.exercise===id));
-   if(!compatible.length)continue;
-   // Preserve the same alternative for the entire five-week interval.
-   const old=g225rows('plan_').filter(p=>p.date<date&&p.smart?.phase===phase&&p.smart?.blockStart===start&&p.smart?.slot===prefs.smartSlot).at(-1)?.smart?.items?.find(i=>i.orig===x.orig)?.id;
-   const replacement=compatible.includes(old)?old:compatible[(phase-1)%compatible.length];
-   used.add(replacement);used.delete(x.id);
-   reasons.push(EXERCISE_DB[x.id].n+' → '+EXERCISE_DB[replacement].n+' · 5-week rotation; equipment previously logged');
-   x.id=replacement;x.seconds=g227smartEstimate(replacement,x.reps);
+   const base=x.id;
+   const history=prior.filter(s=>s.exercise===base);
+   const compatible=pool.filter(id=>id!==base&&!used.has(id)&&!favorites.has(id)&&EXERCISE_DB[id]?.grp===x.group&&exerciseMode(id)===exerciseMode(base)&&prior.some(s=>s.exercise===id));
+   const variants=[base,...compatible];
+   if(new Set(history.map(s=>s.date)).size<3||!compatible.length){rotationChoices[x.orig]=base;continue;}
+   eligible++;
+   const savedChoice=p=>p.smart.rotationChoices?.[x.orig]??p.smart.items?.find(i=>i.orig===x.orig)?.id;
+   const same=priorPlans.filter(p=>p.smart.phase===phase&&!p.smart.rotationPaused&&savedChoice(p)!=null).at(-1);
+   const previous=priorPlans.filter(p=>p.smart.phase<phase&&savedChoice(p)!=null).at(-1);
+   let replacement=base;
+   if(phase>=1){
+    // Freeze each slot's choice in this interval, even if a short session omitted it.
+    // Pause changes during recovery or deload, retaining the last safe known choice.
+    const unchanged=same?savedChoice(same):undefined, last=previous?savedChoice(previous):undefined;
+    if(variants.includes(unchanged))replacement=unchanged;
+    else if(guard)replacement=variants.includes(last)?last:base;
+    else if(previous&&variants.includes(last))replacement=variants[(variants.indexOf(last)+1)%variants.length];
+    else replacement=compatible[(phase-1)%compatible.length];
+   }
+   rotationChoices[x.orig]=replacement;
+   if(replacement!==base){
+    used.delete(base);used.add(replacement);rotated++;
+    reasons.push(EXERCISE_DB[base].n+' → '+EXERCISE_DB[replacement].n+' · 5-week rotation');
+    x.id=replacement;x.seconds=g227smartEstimate(replacement,x.reps);
+   }else if(previous&&savedChoice(previous)!==base&&phase>=1&&!guard){
+    reasons.push(EXERCISE_DB[base].n+' · returned to master exercise');
+   }
   }
+  if(guard)reasons.push('New rotations paused · '+(typeof guard==='string'?guard:'recovery signal or deload')+'.');
+  else if(phase===0)reasons.push('Rotation starts after 35 days.');
+  else if(!eligible)reasons.push('No eligible accessories with 3 prior sessions and a previously logged equivalent. Main lifts, manual replacements and favorites are protected.');
+  else if(!rotated&&!reasons.length)reasons.push('Current rotation interval uses master exercises.');
  }
- if(cfg.rotation&&guard)reasons.push('Rotation paused · recovery signal or deload.');
- if(cfg.rotation&&!reasons.length)reasons.push('Rotation: no eligible change in this block.');
- const budget=Number(mode)*60;
- if(budget>0){
-  reasons.push('Time budget · main lifts first, then favorites and groups with fewer recorded direct sets in the last 14 days.');
+ const budget=Number(mode)*60,masterSeconds=g227smartSeconds(master);
+ const fullSeconds=g227smartSeconds(items);
+ if(budget>0&&fullSeconds>budget){
+  reasons.push('Time budget · keep main lifts, then prioritize favorites and less-trained groups. Planned rests stay unchanged.');
   const counts={};for(const s of prior)if(g225range(s.date,g225shift(date,-14),g225shift(date,-1))){const k=EXERCISE_DB[s.exercise]?.grp;if(k)counts[k]=(counts[k]||0)+1;}
   const ranked=items.map((x,i)=>({x,i,count:x.count})).sort((a,b)=>Number(b.x.essential)-Number(a.x.essential)||Number(favorites.has(b.x.id))-Number(favorites.has(a.x.id))||(counts[a.x.group]||0)-(counts[b.x.group]||0)||a.i-b.i);
   items.forEach(x=>x.count=0);
-  // First preserve coverage, then add sets according to priority.
-  for(const r of ranked){r.x.count=1;if(g227smartSeconds(items.filter(x=>x.count))>budget)r.x.count=0;if(r.x.essential&&r.x.count&&r.count>1){r.x.count++;if(g227smartSeconds(items.filter(x=>x.count))>budget)r.x.count--;}}
-  let progress=true;while(progress){progress=false;for(const r of ranked){if(!r.x.count||r.x.count>=r.count)continue;r.x.count++;if(g227smartSeconds(items.filter(x=>x.count))>budget)r.x.count--;else progress=true;}}
+  const tryCount=(r,n)=>{const old=r.x.count;r.x.count=Math.min(r.count,n);if(g227smartSeconds(items.filter(x=>x.count))>budget){r.x.count=old;return false;}return r.x.count>old;};
+  const main=ranked.filter(r=>r.x.essential),accessories=ranked.filter(r=>!r.x.essential);
+  // Protect substantive work on main lifts before spending setup time on accessories.
+  for(const r of main)tryCount(r,1);
+  for(const r of main)if(r.x.count)tryCount(r,2);
+  for(const r of accessories)tryCount(r,Math.min(2,r.count));
+  if(!items.some(x=>x.count))for(const r of ranked){if(tryCount(r,1))break;}
+  let progress=true;while(progress){progress=false;for(const r of ranked){if(!r.x.count||r.x.count>=r.count)continue;if(tryCount(r,r.x.count+1))progress=true;}}
   for(const x of items){const m=master.find(a=>a.orig===x.orig);if(x.count<m.count)reasons.push(EXERCISE_DB[x.id].n+' · '+(x.count?m.count+' → '+x.count+' sets':'omitted for time')+'.');}
- }
- return {blockStart:start,mode:String(mode||'original'),rotation:!!cfg.rotation,master:master.map(x=>({...x})),items:items.filter(x=>x.count),reasons,seconds:g227smartSeconds(items.filter(x=>x.count)),masterSeconds:g227smartSeconds(master),phase};
+ }else if(budget>0)reasons.push('Full session fits the selected time budget. No sets removed.');
+ return {blockStart:prefs.blockStart,rotationStart,phase,nextRotation,eligible,rotated,rotationPaused:!!(cfg.rotation&&guard),rotationChoices,mode:String(mode||'original'),rotation:!!cfg.rotation,master:master.map(x=>({...x})),items:items.filter(x=>x.count),reasons,seconds:g227smartSeconds(items.filter(x=>x.count)),masterSeconds};
 }
 function g227smartCurrent(wd,plan,block,date=hoyLocal()){
  const frozen=g225get('plan_'+date,null),started=g227smartStarted(date);
  if(started&&frozen?.smart?.active&&frozen.smart.slot===wd)return {...frozen.smart,locked:true};
  const master=g227smartMaster(wd,plan,block),cfg=g227smartConfig(),selection=g225get('smart_day_'+date,{mode:'original'}),mode=started?'original':selection.mode;
  // A session already started under a legacy snapshot is not silently changed.
- const result=g227smartBuild(master,mode,(started||selection.disableRotation)?{...cfg,rotation:false}:cfg,date,{...getGymPrefs(),smartSlot:wd},S.gym_sets||[],block.deloadActive||gym225ActivePain()||g225rows('recovery_').some(r=>g225range(r.date,g225shift(date,-2),date)&&(r.energy==='low'||r.soreness==='high'||r.effort==='hard'&&g225num(r.sleep)&&+r.sleep<6)));
- return {...result,slot:wd,locked:started,active:!started&&(mode!=='original'||result.rotation)};
+ const guard=block.deloadActive?'lighter week active':gym225ActivePain()?'latest pain check-in reports pain':g225rows('recovery_').some(r=>g225range(r.date,g225shift(date,-2),date)&&(r.energy==='low'||r.soreness==='high'||r.effort==='hard'&&g225num(r.sleep)&&+r.sleep<6))?'recent recovery signals':false;
+ const result=g227smartBuild(master,mode,(started||selection.disableRotation)?{...cfg,rotation:false}:cfg,date,{...getGymPrefs(),smartSlot:wd},S.gym_sets||[],guard);
+ return {...result,slot:wd,locked:started,active:!started&&(mode!=='original'||result.rotation),rotationSkipped:!!(cfg.rotation&&selection.disableRotation&&!started)};
+}
+function g227smartStatus(s){
+ if(s.rotationSkipped)return 'Rotation skipped today';
+ if(!s.rotation)return '';
+ if(s.locked&&!s.nextRotation)return 'Rotation · saved session';
+ if(s.rotationPaused)return 'Rotation paused · recovery';
+ if(!s.eligible&&s.phase>=1)return 'No eligible alternatives · next review '+s.nextRotation;
+ return (s.rotated?s.rotated+' rotated · ':s.phase===0?'Waiting for first rotation · ':'Master exercises · ')+'Next review '+s.nextRotation;
 }
 function g227smartBar(s){
- return `<div class="g227-smart"><div class="g227-smart-row"><label class="g225-field"><span>Session</span><select data-smart-mode aria-label="Session duration" ${s.locked?'disabled':''}>${[['original','Original'],['60','60 min'],['45','45 min'],['30','30 min']].map(([v,n])=>`<option value="${v}" ${s.mode===v?'selected':''}>${n}</option>`).join('')}</select></label><button type="button" class="btn-mini" data-smart-options>${hunterInternalIcon('settings')} Rotation ${s.rotation?'on':'off'}</button></div><div class="g227-smart-meta"><span>~${Math.ceil(s.seconds/60)} min · ${s.items.reduce((n,x)=>n+x.count,0)} sets${s.locked?' · session locked':''}</span>${s.reasons.length?`<button type="button" class="btn-mini" data-smart-reasons>Details</button>`:''}${!s.locked&&(s.mode!=='original'||s.rotation)?'<button type="button" class="btn-mini" data-smart-restore>Restore original</button>':''}</div></div>`;
+ const count=s.items.reduce((n,x)=>n+x.count,0),masterCount=s.master.reduce((n,x)=>n+x.count,0),status=g227smartStatus(s);
+ const label=s.rotationSkipped?'Rotation skipped':s.rotation?'Rotation on':'Rotation '+(g227smartConfig().rotation?'on':'off');
+ return `<div class="g227-smart"><div class="g227-smart-row"><label class="g225-field"><span>Session</span><select data-smart-mode aria-label="Session duration" ${s.locked?'disabled':''}>${[['original','Original'],['60','60 min'],['45','45 min'],['30','30 min']].map(([v,n])=>`<option value="${v}" ${s.mode===v?'selected':''}>${n}</option>`).join('')}</select></label><button type="button" class="btn-mini" data-smart-options>${hunterInternalIcon('settings')} ${label}</button></div><div class="g227-smart-meta"><div class="g227-smart-comparison"><b>~${Math.ceil(s.seconds/60)} min · ${count} sets</b><small>Master ~${Math.ceil(s.masterSeconds/60)} min · ${masterCount} sets${s.locked?' · Locked':''}</small>${status?`<small>${esc(status)}</small>`:''}</div><button type="button" class="btn-mini" data-smart-reasons>Details</button>${!s.locked&&(s.mode!=='original'||s.rotation)?'<button type="button" class="btn-mini" data-smart-restore>Restore original</button>':''}</div></div>`;
 }
 function g227smartOptions(){
- const cfg=g227smartConfig(),locked=g227smartStarted(),d=g225modal('Smart rotation',`<label class="toggle-line"><span>Smart Rotation</span><input type="checkbox" name="rotation" ${cfg.rotation?'checked':''}></label><p class="hint">Main lifts stay fixed. Eligible accessories rotate every five weeks using previously logged equivalents. Changes apply before your next session.</p><details><summary>Favorite exercises</summary>${Object.entries(EXERCISE_DB).map(([id,x])=>`<label class="toggle-line"><span>${esc(x.n)}</span><input type="checkbox" name="favorite" value="${esc(id)}" ${(cfg.favorites||[]).includes(id)?'checked':''}></label>`).join('')}</details><button type="button" class="m-ok" data-save>Save</button>`);
- d.body.querySelector('[data-save]').onclick=e=>g225busy(e.currentTarget,async()=>{await g225save('smart_config',{rotation:d.body.querySelector('[name=rotation]').checked,favorites:[...d.body.querySelectorAll('[name=favorite]:checked')].map(x=>x.value)});d.close();renderWorkout();});
+ const cfg=g227smartConfig(),date=hoyLocal(),start=g227smartAnchor(cfg,getGymPrefs(),date),phase=Math.floor((Date.parse(date)-Date.parse(start))/86400000/G227_ROTATION_DAYS),next=g225shift(start,(phase+1)*G227_ROTATION_DAYS),d=g225modal('Smart rotation',`<label class="toggle-line"><span>Smart Rotation</span><input type="checkbox" name="rotation" ${cfg.rotation?'checked':''}></label><p class="hint">Eligible accessories rotate every 35 days, independently of Training Block reviews. Main lifts, manual replacements and favorites stay fixed. Requires 3 prior sessions and a previously logged equivalent.</p>${cfg.rotation?`<div class="g225-summary"><b>Since ${esc(start)}</b><b>Next review ${esc(next)}</b></div>`:'<p class="hint">Enable to start the rotation schedule. It does not rewrite your Master Routine.</p>'}${g227smartStarted(date)?'<p class="hint">Today is locked. Settings apply to the next unstarted session.</p>':''}<details><summary>Favorite exercises</summary>${Object.entries(EXERCISE_DB).map(([id,x])=>`<label class="toggle-line"><span>${esc(x.n)}</span><input type="checkbox" name="favorite" value="${esc(id)}" ${(cfg.favorites||[]).includes(id)?'checked':''}></label>`).join('')}</details><button type="button" class="m-ok" data-save>Save</button>`);
+ d.body.querySelector('[data-save]').onclick=e=>g225busy(e.currentTarget,async()=>{
+  const enabled=d.body.querySelector('[name=rotation]').checked,fresh=g227smartConfig(),today=hoyLocal();
+  const rotationStart=fresh.rotation?g227smartAnchor(fresh,getGymPrefs(),today):g225date(fresh.rotationStart)?fresh.rotationStart:today;
+  await g225save('smart_config',{...fresh,rotation:enabled,...(enabled||fresh.rotation||fresh.rotationStart?{rotationStart}:{}),favorites:[...d.body.querySelectorAll('[name=favorite]:checked')].map(x=>x.value)});d.close();renderWorkout();
+ });
 }
 document.addEventListener('change',e=>{if(!e.target.matches?.('#workoutBox [data-smart-mode]')||g227smartStarted())return;const v=e.target.value;if(!['original','60','45','30'].includes(v))return;g225busy(e.target,async()=>{await g225save('smart_day_'+hoyLocal(),{date:hoyLocal(),mode:v});renderWorkout();});});
-document.addEventListener('click',e=>{if(e.target.closest('#workoutBox [data-smart-options]')){g227smartOptions();return;}if(e.target.closest('#workoutBox [data-smart-reasons]')){const s=G227_SMART_RENDER;if(s)g225modal('Session adjustments',`<p>Master routine · ~${Math.ceil(s.masterSeconds/60)} min</p><p>Today · ~${Math.ceil(s.seconds/60)} min</p><p class="hint">Includes 8 min warm-up, set duration, planned rests and 1 min per exercise transition. Actual timing varies.</p>${s.reasons.map(x=>`<p>${esc(x)}</p>`).join('')}`);return;}const b=e.target.closest('#workoutBox [data-smart-restore]');if(b&&!g227smartStarted())g225busy(b,async()=>{await g225save('smart_day_'+hoyLocal(),{date:hoyLocal(),mode:'original',disableRotation:true});renderWorkout();});});
+document.addEventListener('click',e=>{if(e.target.closest('#workoutBox [data-smart-options]')){g227smartOptions();return;}if(e.target.closest('#workoutBox [data-smart-reasons]')){const s=G227_SMART_RENDER;if(s)g225modal('Session adjustments',`<div class="g225-summary"><b>Master · ~${Math.ceil(s.masterSeconds/60)} min · ${s.master.reduce((n,x)=>n+x.count,0)} sets</b><b>Today · ~${Math.ceil(s.seconds/60)} min · ${s.items.reduce((n,x)=>n+x.count,0)} sets</b></div><p class="hint">Estimate: 8 min preparation, 2 min per exercise for setup and transition, set duration and planned rests. Actual timing varies. Nothing is removed from the Master Routine.</p>${s.reasons.map(x=>`<p>${esc(x)}</p>`).join('')||'<p>No adjustments to this session.</p>'}`);return;}const b=e.target.closest('#workoutBox [data-smart-restore]');if(b&&!g227smartStarted())g225busy(b,async()=>{await g225save('smart_day_'+hoyLocal(),{date:hoyLocal(),mode:'original',disableRotation:true});renderWorkout();});});
 let G227_SMART_RENDER=null;
 function g227orientativeLabel(s,mode='weight_reps'){return g227sessionComparison(s.at(-2),s.at(-1),mode)?.text||'insufficient';}
 function g227confidence(sessions){return sessions.length<2?'insufficient':sessions.every(s=>s.rows?.length&&s.rows.every(x=>x.set_type==='work'&&g225num(x.rir)&&+x.rir>=0&&+x.rir<=5))?'work & RIR logged':'orientative · legacy type / effort unknown';}
