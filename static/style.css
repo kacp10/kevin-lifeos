@@ -5639,3 +5639,40 @@ html.life-modal-scroll-locked body {
   .life-vacation-icon{width:32px;height:32px;flex-basis:32px}
 }
 @media(prefers-reduced-motion:reduce){.life-vacation-switch-track,.life-vacation-switch-track>span{transition:none}}
+
+/* V227 Gym · block review & adaptive controls (scoped). */
+.gym-block-card .block-score{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gym-block-card .block-score>div{min-width:0;padding:12px 5px}
+.gym-block-card .block-score span{overflow-wrap:anywhere}
+.gym-block-card .doc-head small{color:var(--txt);display:flex;align-items:center;gap:6px}
+.gym-block-card .block-actions{gap:9px}
+.gym-block-card .block-actions>button{
+  width:100%;min-height:44px;padding:10px 14px;border:1px solid rgba(155,149,184,.33);
+  border-radius:11px;color:var(--txt);background:rgba(255,255,255,.045);
+  font:inherit;font-weight:700;text-align:center;cursor:pointer;
+}
+.gym-block-card .block-actions>[data-block-action="refresh"]:not(:disabled){
+  color:#131022;background:var(--gold,#f5b942);border-color:var(--gold,#f5b942);
+}
+.gym-block-card .block-actions>button:disabled{
+  color:var(--mut,#9b95b8);background:rgba(155,149,184,.07);border-color:rgba(155,149,184,.21);
+  opacity:1;cursor:not-allowed;
+}
+.gym-block-card .block-actions>button:focus-visible{outline:2px solid var(--gold,#f5b942);outline-offset:2px}
+.gym-block-card .block-selection-hint{margin:4px 0 10px}
+.gym-block-card .block-swap input{flex:0 0 18px;width:18px;height:18px;margin:0;accent-color:var(--gold)}
+.gym-block-card .block-swap span{min-width:0;overflow-wrap:anywhere}
+.gym-block-card .block-swap small{color:var(--mut)}
+.gym-block-card .block-explanation{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;color:var(--mut);font-size:.8rem}
+.gym-block-card .block-explanation summary{color:var(--txt);font-weight:700;cursor:pointer}
+.gym-block-card .block-explanation p{margin-top:8px}
+.g227-smart-comparison{display:flex;flex:1 1 180px;flex-direction:column;min-width:0;gap:3px}
+.g227-smart-comparison b{color:var(--txt);font-size:.9rem}
+.g227-smart-comparison small{color:var(--mut);line-height:1.3;overflow-wrap:anywhere}
+.g227-smart-meta button{min-height:40px;white-space:normal}
+@media(max-width:600px){
+  .gym-block-card .block-score{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g227-smart-meta{align-items:stretch}
+  .g227-smart-comparison{flex-basis:100%}
+  .g227-smart-meta button{flex:1 1 0}
+}
