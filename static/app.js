@@ -3969,6 +3969,65 @@ document.addEventListener('click', async (e) => {
 });
 
 /* ====== PIGGY BANKS (alcancías personales) ====== */
+// Savings uses the same local SVG icon registry as Life and Wishlist.
+const PIGGY_ICON_CHOICES = [
+  ['piggy-bank','Savings'], ['wallet','Money'], ['banknote','Cash'],
+  ['shield-check','Security'], ['triangle-alert','Emergency'], ['target','Goal'],
+  ['plane','Travel'], ['globe','World'], ['map-pin','Destination'],
+  ['motorcycle','Motorcycle'], ['car','Car'], ['house','Home'],
+  ['bed-double','Bedroom'], ['laptop','Laptop'], ['phone','Phone'],
+  ['headphones','Audio'], ['camera','Camera'], ['gamepad','Gaming'],
+  ['graduation-cap','Study'], ['book-open','Books'], ['briefcase-business','Work'],
+  ['gift','Gift'], ['shopping-cart','Shopping'], ['shirt','Clothes'],
+  ['heart-pulse','Health'], ['dumbbell','Gym'], ['gem','Luxury'],
+  ['umbrella','Protection'], ['chart-line','Investment'], ['star','Special goal']
+].filter(([key]) => Object.prototype.hasOwnProperty.call(HUNTER_INTERNAL_ICON_PATHS,key));
+function piggyIconAllowed(value) {
+  return PIGGY_ICON_CHOICES.some(([key]) => key === value);
+}
+function piggyIconName(p) {
+  const value=String(p?.icon||'').trim();
+  // A new explicit selection takes priority over the legacy name heuristic.
+  if (piggyIconAllowed(value)) return value;
+  if (value==='🚨'||/emergency/i.test(String(p?.name||''))) return 'triangle-alert';
+  const legacy=value.startsWith('i:') ? WISH_ICON_TOKENS[value.slice(2)] :
+    (Object.prototype.hasOwnProperty.call(WISH_LEGACY_ICONS,value) ? WISH_LEGACY_ICONS[value] : null);
+  return legacy && Object.prototype.hasOwnProperty.call(HUNTER_INTERNAL_ICON_PATHS,legacy) ? legacy : 'piggy-bank';
+}
+function mountPiggyIconPicker(back) {
+  // Keep the existing modal field index, value collection, Create/Cancel and focus trap.
+  const field=back.querySelector('input[data-i="2"]');
+  if (!field) return;
+  field.hidden=true;
+  field.value=piggyIconAllowed(field.value)?field.value:'piggy-bank';
+  const picker=document.createElement('div');
+  picker.className='piggy-icon-picker';
+  picker.innerHTML=`<button type="button" class="piggy-icon-trigger" aria-expanded="false" aria-label="Choose icon"><span class="piggy-icon-preview"></span><span class="piggy-icon-label">Icon</span><span class="piggy-icon-chevron" aria-hidden="true">${hunterInternalIcon('chevron-right')}</span></button>
+    <div class="piggy-icon-gallery" role="group" aria-label="Choose savings icon" hidden>${PIGGY_ICON_CHOICES.map(([key,label])=>`<button type="button" data-piggy-icon="${key}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="false">${hunterInternalIcon(key)}</button>`).join('')}</div>`;
+  field.insertAdjacentElement('afterend',picker);
+  const trigger=picker.querySelector('.piggy-icon-trigger');
+  const gallery=picker.querySelector('.piggy-icon-gallery');
+  const refresh=()=>{
+    const selected=PIGGY_ICON_CHOICES.find(([key])=>key===field.value);
+    picker.querySelector('.piggy-icon-preview').innerHTML=hunterInternalIcon(field.value);
+    trigger.setAttribute('aria-label','Choose icon: '+(selected?.[1]||'Savings'));
+    gallery.querySelectorAll('[data-piggy-icon]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.piggyIcon===field.value)));
+  };
+  const toggle=(open)=>{
+    gallery.hidden=!open;
+    trigger.setAttribute('aria-expanded',String(open));
+  };
+  trigger.addEventListener('click',()=>toggle(gallery.hidden));
+  gallery.addEventListener('click',event=>{
+    const button=event.target.closest('[data-piggy-icon]');
+    if (!button||!gallery.contains(button)||!piggyIconAllowed(button.dataset.piggyIcon)) return;
+    field.value=button.dataset.piggyIcon;
+    refresh();
+    toggle(false);
+    trigger.focus();
+  });
+  refresh();
+}
 function renderPiggy() {
   const cont = document.getElementById('piggyList');
   if (!cont) return;
@@ -3999,7 +4058,7 @@ function renderPiggy() {
     let progreso;
     if (hasGoal) {
       progreso = done
-        ? `<div class="pig-done">🎉 Goal reached! You saved the ${fmt(goal)} you wanted. Congrats, Kevin!</div>`
+        ? `<div class="pig-done">${hunterInternalIcon('party-popper')} Goal reached! You saved the ${fmt(goal)} you wanted. Congrats, Kevin!</div>`
         : `<div class="pig-goal-row">
              <span>Saved <b>${fmt(total)}</b> of <b>${fmt(goal)}</b></span>
              <span class="pig-left">${fmt(falta)} to go</span>
@@ -4011,7 +4070,7 @@ function renderPiggy() {
 
     return `<div class="piggy-card ${done ? 'pig-complete' : ''}">
       <div class="piggy-head">
-        <div><span class="piggy-name">${hunterInternalIcon(p.icon==='🚨'||/emergency/i.test(p.name)?'triangle-alert':'piggy-bank')} ${esc(p.name)}</span>
+        <div><span class="piggy-name">${hunterInternalIcon(piggyIconName(p))} ${esc(p.name)}</span>
           <span class="piggy-kind">${hasGoal ? 'Goal' : 'Free jar'} · started ${fmtFecha(p.started)}</span></div>
         <div class="piggy-total">${fmt(total)}</div>
       </div>
@@ -4033,12 +4092,12 @@ document.addEventListener('click', async (e) => {
       fields: [
         { type: 'money', placeholder: 'Goal amount (0 = free jar)' },
         { type: 'text', placeholder: 'Name (e.g. Trip to the coast, New phone)' },
-        { type: 'text', placeholder: 'Emoji (optional)', value: '🐷' }
-      ], okText: 'Create' });
+        { type: 'hidden', value: 'piggy-bank' }
+      ], okText: 'Create', onMount: mountPiggyIconPicker });
     if (!r || !r[1].trim()) return;
     const goal = +r[0] || 0;
-    await api('/api/piggy/new', { body: { name: r[1], icon: r[2] || '🐷', goal, kind: goal > 0 ? 'goal' : 'free', started: hoyLocal() } });
-    toast(goal > 0 ? `🎯 Goal created: save ${fmt(goal)}` : '🐷 Free jar created'); load();
+    await api('/api/piggy/new', { body: { name: r[1], icon: piggyIconAllowed(r[2]) ? r[2] : 'piggy-bank', goal, kind: goal > 0 ? 'goal' : 'free', started: hoyLocal() } });
+    toast(goal > 0 ? `Goal created: save ${fmt(goal)}` : 'Free jar created'); load();
     return;
   }
   // agregar plata a una alcancía
@@ -4060,7 +4119,7 @@ document.addEventListener('click', async (e) => {
     if ((p.goal || 0) > 0 && antesTotal < p.goal && despues >= p.goal) {
       celebrate({ icon: '🎉', title: 'GOAL REACHED', text: `You saved the <b>${fmt(p.goal)}</b> for <b>${esc(p.name)}</b>. You did it, Kevin!` });
     } else {
-      toast(+r[0] >= 0 ? '🐷 Money added!' : '↩ Withdrawal logged');
+      toast(+r[0] >= 0 ? 'Money added!' : 'Withdrawal logged');
     }
     return;
   }
